@@ -11,14 +11,14 @@ import engine as E
 
 SR = 24000
 
-def take(words, text, mos=4.3, mos_min=4.1, sim=0.88, length=None, peak=0.5, clarity=0.95):
+def take(words, text, mos=4.3, mos_min=4.1, sim=0.88, length=None, peak=0.5, listened=()):
     """A fake take: a tone during each word, silence between, Whisper's words as given."""
     n = int((length or words[-1][2] + 0.4) * SR); a = np.zeros(n, np.float32)
     for _, s, e in words:
         k = np.arange(int(s * SR), int(e * SR)); a[k] = peak * np.sin(2 * np.pi * 220 * k / SR)
     heard = [(x, s, e, E.written(w)) for w, s, e in words for x in E.norm_words(w)]
     t = {"a": a, "sr": SR, "heard": heard, "words": words, "junk": E._cb_junk(a, SR, words), "peak": float(np.abs(a).max()),
-         "mos": mos, "mos_min": mos_min, "vsim": sim, "clarity": clarity, "unclear": "it",
+         "mos": mos, "mos_min": mos_min, "vsim": sim, "listened": list(listened),
          "plan": E._cb_plan(E._to48(a, SR), heard, E.spoken_text(text))}
     return t, E.norm_words(E.spoken_text(text))
 
@@ -266,11 +266,40 @@ def test_shaping_proof_catches_a_cut():       # if a future change fades into a 
     thr = E._vad(E._to48(a, SR))[1]
     assert info.get("unshaped") and abs(_extent(out, E.SR, thr) - _extent(a, SR, thr)) <= 0.02, info
 
-def test_unclear_word_goes_back():           # 28 Nov 2026: "start it at one" was blurred though Whisper got the words
-    _, soft = gates(spread("or start it at one."), "or start it at one.", clarity=0.2)
-    assert any("unclear" in x for x in soft), soft
-    _, soft = gates(spread("or start it at one."), "or start it at one.", clarity=0.9)
-    assert not soft, soft
+def _heard_by_second_listener(said, script):
+    a = _kok(said)
+    return E._listen(a, SR, E.spoken_text(script))
+
+def test_second_listener_catches_a_wrong_word():   # 29 Nov 2026: "Thats for watching" passed: Whisper wrote "Thanks"
+    heard, _, worst, msgs = _heard_by_second_listener("That's for watching.", "Thanks for watching.")
+    assert msgs and "thanks" in msgs[0], (heard, worst, msgs)
+    t, exp = take(spread("Thanks for watching."), "Thanks for watching.", listened=msgs)
+    assert any("second listener" in h for h in E._cb_gates(t, exp, (".", "?", "!"))[0])
+
+def test_second_listener_catches_an_extra_sound():  # a sound the script does not have, between two words
+    _, _, _, msgs = _heard_by_second_listener("For each letter, ill add one if it's there already.",
+                                              "For each letter, add one if it's there already.")
+    assert any("extra sound" in m and "add" in m for m in msgs), msgs
+
+def test_second_listener_lets_right_lines_through():  # names, numbers, homophones, contractions, letters: no false alarm
+    for line in ("Thanks for watching.", "In this video, we solved LeetCode 1, Two Sum, with one pass and one map.",
+                 "One pass, and one map lookup per number: O of n time.", "Now six arrives and asks: is four here? You don't search the room.",
+                 "So walk once. If it isn't there, remember yourself, and move on.", "Let's write it.",
+                 'In banana, "a" comes three times, "n" comes twice, and "b" comes once.', "Ask the map first, then store.",
+                 "Every line of code from this video is on one hint away dot com.", "The full video is on the channel."):
+        heard, _, worst, msgs = _heard_by_second_listener(E._cb_text(line), line)
+        assert not msgs, (line, heard, msgs)
+
+def test_click_found_with_the_second_listeners_times():  # 29 Nov 2026: the hiss before "add one" passed twice
+    chunks = ["For each letter,", "add one if it's there already."]
+    ref = float(np.sqrt((_kok(chunks[0]) ** 2).mean()))
+    a, heard, times = _voice_take(chunks, gaps=0.25, inserts={0: _hiss(0.03, -12, ref, decay=False)})
+    text = " ".join(chunks)
+    early = [(w, (s - 0.2 if w == "add" else s), e, x) for w, s, e, x in heard]   # Whisper starts "add" inside the silence
+    assert not E._cb_plan(E._to48(a, SR), early, text)["clicks"], "the old way (Whisper's times) misses it: test is real"
+    _, times2, _, _ = E._listen(a, SR, text)
+    plan = E._cb_plan(E._to48(a, SR), early, text, times2)
+    assert [c[1:] for c in plan["clicks"]] == [("letter", "add")], plan["clicks"]
 
 def test_lines_are_levelled():
     sents = ["Is four on the list?"]

@@ -131,7 +131,10 @@ CB = {"exaggeration": 0.5, "cfg_weight": 0.5, "chatterbox": "ab55923", "whisper"
       "mos_min": 3.8,          # UTMOS of the whole take (clean Kokoro scores about 4.4; a glitch drops it by about 1)
       "mos_window_min": 3.4,   # UTMOS of the worst 2-second stretch
       "sim_min": 0.75,         # likeness to the af_heart reference (cosine of voice-encoder embeddings)
-      "clarity_min": 0.35,     # Whisper's confidence in its least clear word (a blurred "it at" scores low; tune by ear)
+      "listen_word": 6.0,      # second listener (listen.py): nats by which the script fits a word worse than the best fit;
+                               #   above this, and what it heard there does not sound like the word, the word was not said
+                               #   ("Thats" for "Thanks": 15.6; homophones and split compounds are let through by sound)
+      "listen_gap": 4.0,       # ... the same for a sound between words that the script does not have
       "speech_rms": 0.075}     # every line is levelled to this loudness of speech
 LAST_META = {}
 CB_REF_TEXT = ("Here is the idea in one line. We keep a small notebook of the numbers we have already seen. "
@@ -308,9 +311,10 @@ VAD = {"hop": 0.01,          # frame, seconds
        "blip_max": 0.08,     # an isolated sound this short is a click or a fragment: removed
        "weak": 18.0,         # an edge sound this far below speech (whole band and high band) is a breath: removed
        "click_max": 0.06,    # a sound this short, set apart by click_gap on both sides, after a word that does not end
-       "click_gap": 0.03,    #   in a stop (p t k b d g), is a click Chatterbox added ("letter, [tick] add one")
+       "click_gap": 0.02,    #   in a stop (p t k b d g), is a click Chatterbox added ("letter, [tick] add one")
        "click_voicing": 10.0,  # ... if it has no voice in it: its whole band is within this many dB of its high band
                              #   (a short word like "a" or "the" is voiced and is never a click)
+       "click_level": 30.0,  # ... and loud enough to hear: its high band within this many dB of the speech's
        "stall": 0.2}         # silence this long inside one word is a stall ("Rem … ember")
 _HP = None
 _STOPS = set("pbtdkɡgʔ")
@@ -357,7 +361,7 @@ def _ends_in_stop(word):
 def _starts_with_stop(word):
     p = _phones(norm_words(word)); return bool(p[:1]) and p[0] in _STOPS
 
-def _cb_plan(a, heard, text):
+def _cb_plan(a, heard, text, word_times=None):
     """Read a 48 kHz take: where its voice is, which sounds are not words, where each sentence pause goes, and the
     faults only the sound shows (clicks, stalls, sentences run together). Changes nothing."""
     sents = [x for x in _SENT.split(text.strip()) if x]
@@ -417,14 +421,17 @@ def _cb_plan(a, heard, text):
     plan["pieces"] = pieces
     # faults only the sound shows (the take is judged; nothing is removed for these)
     allk = [r for p in pieces for r in p["runs"]]
-    starts_w = [h[1] for h in heard]
+    # which words a click sits between: the second listener's times (it marks a word where its sound is; Whisper's
+    # times can start a word early, inside the silence before it, which hid the tick before "add one" on 28 Nov)
+    wt = [(w, s) for w, s, _ in word_times] if word_times else [(h[0], h[1]) for h in heard]
     for i, r in enumerate(allk):
         unvoiced = float(np.max(full[r[0]:r[1]] - high[r[0]:r[1]])) < VAD["click_voicing"]
-        if (r[1] - r[0] <= fr(VAD["click_max"]) and unvoiced and gap_b(allk, i) >= fr(VAD["click_gap"])
+        audible = float(high[r[0]:r[1]].max()) >= ref[1] - VAD["click_level"]
+        if (r[1] - r[0] <= fr(VAD["click_max"]) and unvoiced and audible and gap_b(allk, i) >= fr(VAD["click_gap"])
                 and gap_a(allk, i) >= fr(VAD["click_gap"])):
             t = r[0] * hs
-            prev = next((h[0] for h, s in zip(reversed(heard), reversed(starts_w)) if s <= t), None)
-            nxt = next((h[0] for h, s in zip(heard, starts_w) if s > t), None)
+            prev = next((w for w, s in reversed(wt) if s < t - 0.02), None)
+            nxt = next((w for w, s in wt if s >= t - 0.02), None)
             if prev is not None and not _ends_in_stop(prev) and not (nxt is not None and _starts_with_stop(nxt)):
                 plan["clicks"].append((round(t, 2), prev, nxt))
     for g0, g1 in zip([r[1] for r in allk], [r[0] for r in allk[1:]]):
@@ -497,6 +504,31 @@ def _cb_assemble(a, sr, heard, text, level=True):
     a = np.concatenate(out)
     return (_level(a) if level else a), spans, info
 
+def _same_sound(word, heard):
+    """The listener's spelling sounds like the word (sum/some, lookup/look up, map/nap): within a third of its sounds."""
+    from difflib import SequenceMatcher
+    a, b = _phones(norm_words(word)), _phones(norm_words(heard))
+    if not a or not b:
+        return False
+    sm = SequenceMatcher(None, a, b, autojunk=False)
+    edits = sum(max(i2 - i1, j2 - j1) for op, i1, i2, j1, j2 in sm.get_opcodes() if op != "equal")
+    return edits <= max(1, round(len(a) / 3))
+
+def _listen(a, sr, spoken):
+    """The second listener's verdict on a take: (what it heard, word times, worst word cost, hard-fault messages)."""
+    import listen as L
+    words = L.words_of(spoken, norm_words)
+    lp = L.logprobs(a, sr); s = L.score(lp, words); msgs, worst = [], 0.0
+    for w, c, h in zip(words, s["words"], s["heard_words"]):
+        if c >= CB["listen_word"] and not _same_sound(w, h):
+            msgs.append(f"the second listener heard {h or 'nothing'!r} for {w!r} ({c:.0f})")
+        worst = max(worst, c if not _same_sound(w, h) else 0.0)
+    for k, (c, h) in enumerate(zip(s["gaps"], s["heard_gaps"])):
+        if c >= CB["listen_gap"] and h.strip():
+            msgs.append(f"an extra sound {h!r} " + (f"before {words[k]!r}" if k < len(words) else "at the end") + f" ({c:.0f})")
+    times = [(w, t[0], t[1]) for w, t in zip(words, s["times"]) if t]
+    return L.greedy(lp), times, round(worst, 1), msgs[:2]
+
 def _cb_gates(t, exp, sents_end):
     """Judge one take. Hard faults are never shipped; soft faults send it back for another take."""
     hard, soft, words = [], [], t["words"]
@@ -526,9 +558,8 @@ def _cb_gates(t, exp, sents_end):
         soft.append(f"{rate:.1f} words a second")
     if plan.get("joined"):                         # no real silence to hold a sentence pause: another take may pause
         soft.append("sentences run together after " + ", ".join(repr(plan["sents"][k][-24:]) for k in plan["joined"][:2]))
-    clear = t.get("clarity", 1.0)
-    if clear < CB["clarity_min"]:                  # 28 Nov 2026: "start it at one" came out blurred
-        soft.append(f"an unclear word ({t.get('unclear', '?')!r}, {clear:.2f})")
+    for msg in t.get("listened", []):               # 29 Nov 2026: Whisper wrote "Thanks" for a take that said "Thats"
+        hard.append(msg)
     if t["mos"] < CB["mos_min"]:
         soft.append(f"naturalness {t['mos']:.2f}")
     if t["mos_min"] < CB["mos_window_min"]:
@@ -588,13 +619,16 @@ def _cb_take(said, seed, hot):
     return a, sr, ans
 
 def _cb_human(text):
-    """One line from Chatterbox, judged by its checks (words, clicks and stalls, timing, clarity, naturalness, likeness
+    """One line from Chatterbox, judged by its checks (words by two listeners, clicks and stalls, timing, naturalness, likeness
     to af_heart), shaped by changing silence only. Returns (audio, sentence spans). LAST_META describes the take for
     the video's listen list."""
     global LAST_META
     from difflib import SequenceMatcher
     said = _cb_text(text); exp = norm_words(spoken_text(text)); spoken = spoken_text(text); hot = _hotwords(text)
     takes, pick, note = [], None, ""
+    import listen as L
+    if not L.available():                         # without the second listener no take can be trusted: Kokoro says it
+        return _fallback(text, f"second listener missing ({L.MODEL_DIR.name})")
     for seed in range(1, CB["tries"] + 1):
         try:
             a, sr, ans = _cb_take(said, seed, hot)
@@ -606,14 +640,14 @@ def _cb_human(text):
         for w in ans["words"]:
             heard += [(x, w[1], w[2], written(w[0])) for x in norm_words(w[0])]
         hw = [h[0] for h in heard]
-        hotset = set(norm_words(hot))                 # a name Whisper was told to expect, or digits, is spelling doubt, not sound
-        probs = [(w[3], w[0].strip()) for w in ans["words"]
-                 if len(w) > 3 and norm_words(w[0]) and not written(w[0]) and not set(norm_words(w[0])) & hotset]
-        clear = min(probs) if probs else (1.0, "")
+        try:
+            heard2, times2, worst, listened = _listen(a, sr, spoken)
+        except Exception as e:                        # no second listener: nothing Chatterbox says can be trusted
+            return _fallback(text, f"second listener unavailable: {e}")
         t = {"seed": seed, "a": a, "sr": sr, "heard": heard, "words": ans["words"], "junk": _cb_junk(a, sr, ans["words"]),
              "peak": float(np.abs(a).max()) if len(a) else 0.0, "mos": ans.get("mos", 5.0), "mos_min": ans.get("mos_min", 5.0),
-             "vsim": ans.get("sim", 1.0), "match": SequenceMatcher(None, exp, hw).ratio(), "clarity": clear[0], "unclear": clear[1],
-             "plan": _cb_plan(_to48(a, sr), heard, spoken), "text": " ".join(w[0] for w in ans["words"])}
+             "vsim": ans.get("sim", 1.0), "match": SequenceMatcher(None, exp, hw).ratio(), "listener": worst, "listened": listened,
+             "heard2": heard2, "plan": _cb_plan(_to48(a, sr), heard, spoken, times2), "text": " ".join(w[0] for w in ans["words"])}
         t["hard"], t["soft"] = _cb_gates(t, exp, (".", "?", "!", ":", ";"))
         takes.append(t)
         print(f"   take {seed}: " + ("ok" if not t["hard"] + t["soft"] else "; ".join(t["hard"] + t["soft"]))
@@ -622,18 +656,19 @@ def _cb_human(text):
             pick = t; break
         sound = [x for x in takes if not x["hard"]]
         if len(sound) >= CB["soft_tries"]:            # the words are right but it is below the bar every time: keep the best
-            pick = min(sound, key=lambda x: (len(x["soft"]), -x["clarity"], -x["mos_min"], -x["mos"], -x["vsim"]))
+            pick = min(sound, key=lambda x: (len(x["soft"]), x["listener"], -x["mos_min"], -x["mos"], -x["vsim"]))
             note = "below the quality bar: " + "; ".join(pick["soft"]); break
     if pick is None:                              # never ship a doubtful take and never stop the render: Kokoro says it
         best = max(takes, key=lambda x: (len(x["hard"]) == 1, x["match"], x["mos_min"])) if takes else None
-        why = f"no clean Chatterbox take in {len(takes)}" + (f" (closest: {'; '.join(best['hard'])}; heard {best['text']!r})" if best else "")
+        why = f"no clean Chatterbox take in {len(takes)}" + (f" (closest: {'; '.join(best['hard'])}; Whisper heard {best['text']!r}, "
+                                                             f"the second listener {best['heard2']!r})" if best else "")
         return _fallback(text, why)
     a, spans, info = _cb_assemble(pick["a"], pick["sr"], pick["heard"], spoken)
     if info.get("unshaped"):
         note = (note + "; " if note else "") + f"used unshaped ({info['unshaped']})"
     meta = {"spans": spans, "seed": pick["seed"], "takes": len(takes), "heard": pick["text"], "note": note,
             "mos": pick["mos"], "mos_min": pick["mos_min"], "likeness": pick["vsim"], "rate": pick.get("rate"),
-            "clarity": round(pick["clarity"], 2), "spelled": pick.get("spelled", "")}
+            "listener": pick["listener"], "spelled": pick.get("spelled", "")}
     LAST_META = {**meta, "text": spoken}
     if note:
         VOICE_NOTES.append(f"{spoken!r}: {note}")

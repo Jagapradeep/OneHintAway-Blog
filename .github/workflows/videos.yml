@@ -143,7 +143,8 @@ jobs:
         uses: actions/cache@v6
         with:
           path: youtube/engine/models
-          key: kokoro-model-files-v1.0
+          key: voice-models-kokoro-v1.0-ctc-conformer-medium
+          restore-keys: kokoro-model-files-v1.0
 
       - name: Download the voice model if not cached
         run: |
@@ -152,6 +153,13 @@ jobs:
             [ -f "$f" ] || curl -sSfLO --retry 5 --retry-all-errors "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/$f"
           done
           sha256sum kokoro-v1.0.onnx voices-v1.0.bin
+          # the second listener for Chatterbox takes (listen.py): NeMo Conformer-CTC medium from the sherpa-onnx release
+          m=sherpa-onnx-nemo-ctc-en-conformer-medium
+          if [ ! -f "$m/model.int8.onnx" ]; then
+            curl -sSfL --retry 5 --retry-all-errors "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$m.tar.bz2" | tar xj
+            rm -f "$m/model.onnx"
+          fi
+          sha256sum "$m/model.int8.onnx" "$m/tokens.txt"
 
       - name: Voice regression tests
         run: python youtube/engine/test_voice.py

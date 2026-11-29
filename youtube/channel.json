@@ -38,8 +38,11 @@
     "name": "af_heart",
     "speed": 1.0,
     "tone_tags": "about one line in four",
-    "engine": "chatterbox",
-    "_engine_note": "kokoro or chatterbox, or per format: {\"long\": \"kokoro\", \"short\": \"chatterbox\"}. Chatterbox copies af_heart with expression; every line is checked by Whisper and redone until clean. Run the Videos workflow with voice = both to compare."
+    "engine": {
+      "long": "kokoro",
+      "short": "chatterbox"
+    },
+    "_engine_note": "kokoro or chatterbox, or per format: {\"long\": \"kokoro\", \"short\": \"chatterbox\"}. Since 29 Nov 2026: Kokoro for long videos (the same text always sounds the same, so a line checked once stays right), Chatterbox for Shorts (short enough to listen to before upload). Run the Videos workflow with voice = both to compare."
   },
   "outro": {
     "long": true,

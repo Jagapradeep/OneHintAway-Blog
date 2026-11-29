@@ -2,6 +2,7 @@
 # a re-check: a different voice or browser build can change how a video sounds or looks.
 kokoro-onnx==0.6.1
 onnxruntime==1.29.0
+kaldi-native-fbank==1.23.3   # features for the second listener (listen.py)
 espeakng-loader==0.2.4
 phonemizer==3.6.0
 attrs==26.1.0

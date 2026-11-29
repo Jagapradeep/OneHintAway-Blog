@@ -238,6 +238,16 @@ function merge(nums, low, mid, high) {
 | Extra space | O(n) | The merge's buffer |
 | Check every pair | O(n²) | The slow way it replaces |
 
-## How it was tested
+## How the complexity is calculated
 
-The merge-sort count was run in Java, Python, C++ and JavaScript on 1,017 inputs: hand-picked cases (one value, two values, the LeetCode examples, sorted, reversed, all equal, negatives, zeros, and values at both 32-bit limits where 2 × value overflows 32 bits), one array of 2,000 random 32-bit values, random arrays of up to 14 small values and random arrays of up to 30 values from the whole 32-bit range. Every output matched a brute force that checks every pair. The pair counts at each merge and the quick-check answer come from running the code.
+### Time
+
+It is merge sort with one more walk per merge, so count that walk. In one call, `j` moves once over the right half. `i` starts at `low`, only moves forward, and **is not reset for the next j**, so it moves at most once over the left half. Together that is no more steps than there are values in the range, the same as the merge itself.
+
+So each level costs at most n for the walks plus n for the merges, 2n. There are about log₂ n levels, and 2n · log₂ n becomes **O(n log n)**.
+
+On 6 4 1 5 2 the walks take 5 moves of `j` and 4 of `i` in the whole run. Checking every pair means n(n − 1)/2, only 10 here but 1,249,975,000 for 50,000 values: **O(n²)**.
+
+### Space
+
+The merge needs a buffer for up to n values: **O(n)**. The call stack adds one call per level, about log₂ n, which is smaller. The count itself is one number (64-bit, because there can be more than 2 billion pairs).

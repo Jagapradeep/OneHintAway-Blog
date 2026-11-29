@@ -40,6 +40,22 @@ Quick check: on 1 2 3 5 4, bubble sort with the early stop runs **{{sweeps([1, 2
 
 Bubble sort makes as many swaps as insertion sort ([post 22](/posts/insertion-sort/)) makes shifts: one per pair that is out of order.
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+Sweep 1 compares n − 1 neighbours, sweep 2 one fewer (the biggest value is already at the end), and so on. With all n − 1 sweeps that is (n − 1) + … + 1 = n(n − 1)/2 compares:
+
+| Row | Compares | Swaps |
+| --- | --- | --- |
+| 1 2 3 4 5 (sorted) | 4 | 0 |
+| 5 2 4 1 3 (example) | 10 | 7 |
+| 5 4 3 2 1 (reversed) | 10 | 10 |
+
+So the worst case is **O(n²)**. A swap fixes exactly one out-of-order pair, so the number of swaps is the number of such pairs.
+
+The early stop saves the sorted case: one sweep of n − 1 compares makes no swap and ends it, **O(n)**. Without `swapped`, a sorted row would cost n(n − 1)/2 compares too.
+
+### Space
+
+`swapped` and the two loop counters; the swaps happen inside the array: **O(1)**.

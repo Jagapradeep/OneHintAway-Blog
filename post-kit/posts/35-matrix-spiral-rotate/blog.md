@@ -44,6 +44,22 @@ Quick check: the spiral order of the 2 × 3 grid 1 2 3 / 4 5 6 is **{{sp(spiral_
 | Rotate | O(n²) time | Each cell is swapped about twice |
 | Extra space | O(1) | Both work inside the grid; the spiral only adds its result list |
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+**Spiral:** each of the four walls only moves inward, and every cell is read exactly once, 12 reads for the 3 × 4 grid. The loops look nested, but the total is what counts: **O(m · n)**. No walk can be faster, because the answer itself has m · n values.
+
+**Rotate:** two parts, added together.
+
+| n × n grid | Swaps across the diagonal | Swaps to reverse the rows |
+| --- | --- | --- |
+| 3 × 3 | 3 | 3 |
+| 100 × 100 | 4,950 | 5,000 |
+| in general | n(n − 1)/2 | n · (n/2, rounded down) |
+
+That is at most about n² swaps: **O(n²)**, which for a square grid is again one fixed cost per cell.
+
+### Space
+
+Both work inside the grid, with four walls or two indexes: **O(1)** extra. The spiral's result list holds all m · n values, but it is the answer, so it is counted separately. Rotating into a second grid would cost O(n²) space.

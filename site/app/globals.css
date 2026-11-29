@@ -121,10 +121,10 @@
 
 /* Wider page on large screens, so code blocks get room. */
 @media (min-width: 1280px) { :root { --page-max: 960px; } }
-/* Large monitors: the shell grows with the screen instead of sitting in the middle third. */
-@media (min-width: 1600px) { :root { --shell-max: 1520px; } }
-@media (min-width: 1920px) { :root { --shell-max: 1800px; --page-max: 1080px; } }
-@media (min-width: 2400px) { :root { --shell-max: 2200px; --page-max: 1160px; } }
+/* Laptops and monitors: the shell grows with the screen and leaves a slim margin on each side. */
+@media (min-width: 1232px) { :root { --shell-max: min(calc(100vw - 64px), 2400px); } }
+@media (min-width: 1920px) { :root { --page-max: 1080px; } }
+@media (min-width: 2400px) { :root { --page-max: 1160px; } }
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -185,11 +185,16 @@ html { -webkit-tap-highlight-color: transparent; }
 .site-header, .site-footer { max-width: var(--shell-max); }
 .site-main:has(.page-wide), .site-main:has(.vz-page:not(.vz-one)) { max-width: var(--shell-max); }
 
+/* Post page on laptops: a wider column, so code and the visualizer get room; larger text keeps the lines readable. */
+@media (min-width: 1280px) {
+  .site-main:has(> .post) { max-width: min(calc(100vw - 160px), 1200px); }
+  .post-body { font-size: 1.125rem; }
+}
 /* Post page on large monitors: slides stay in view on the left while the text scrolls on the right. */
 @media (min-width: 1600px) {
   .site-main:has(> .post) { max-width: var(--shell-max); }
   .post {
-    --read-max: 900px;
+    --read-max: clamp(900px, 56vw, 1240px);
     display: grid; align-items: start; column-gap: clamp(40px, 3vw, 72px);
     grid-template-columns: minmax(0, 1fr) minmax(0, var(--read-max));
   }
@@ -201,8 +206,6 @@ html { -webkit-tap-highlight-color: transparent; }
     margin: 8px 0 32px;
   }
 }
-@media (min-width: 1920px) { .post { --read-max: 960px; } }
-@media (min-width: 2400px) { .post { --read-max: 1040px; } }
 .site-main { flex: 1; padding-top: 24px; padding-bottom: 64px; }
 .site-main:focus { outline: none; }
 
@@ -823,25 +826,26 @@ pre.shiki { background: var(--code-bg) !important; }
 .vz {
   --vz-dur: 520ms;
   --vz-ease: cubic-bezier(0.3, 1.25, 0.5, 1);
-  margin: 24px 0; padding: 16px;
-  border: 1.5px solid var(--border); border-radius: var(--radius);
-  background: linear-gradient(180deg, var(--card-top), var(--card-bottom));
-  box-shadow: var(--card-shadow);
+  --cell: 56px; /* widest a cell may be */
+  --level: 30px; /* tallest a tree level may be */
+  position: relative; margin: 0; padding: 12px; min-width: 0;
+  border: 1px solid var(--border); border-radius: 22px;
+  background: radial-gradient(70% 130px at 50% 0, var(--glow-gold), transparent), linear-gradient(180deg, var(--card-top), var(--card-bottom));
+  box-shadow: var(--card-shadow), 0 18px 50px -30px rgba(0, 0, 0, 0.55);
 }
-.vz { scroll-margin-top: calc(var(--header-h, 64px) + 12px); }
-.vz:focus-visible { outline-offset: 2px; border-radius: var(--radius); }
-.vz-loading { min-height: 420px; display: grid; place-items: center; color: var(--muted); }
+/* The player measures this box, not the screen, to choose its layout: it also stands in
+   the narrow reading column of a post. */
+.vz-box { container: vzbox / inline-size; margin: 24px 0; scroll-margin-top: calc(var(--header-h, 64px) + 8px); }
+.vz:focus-visible { outline: 2px solid var(--accent-border); outline-offset: 2px; border-radius: 22px; }
+.vz-loading { min-height: 420px; display: grid; place-items: center; color: var(--muted); margin: 24px 0; }
 .vz p { margin: 0; }
-.vz .vz-problem { margin-bottom: 14px; color: var(--text); font-size: 0.95rem; }
-.vz-main { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
-.vz-left { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .vz-visually-hidden {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 
-.vz-stage { container-type: inline-size; padding: 4px 0; }
+.vz-stage { container-type: inline-size; min-width: 0; }
 /* --pad is the air around each cell's box: it shrinks with the cells on small screens. */
-.vz-grid { width: min(100%, calc(var(--n) * 56px)); margin: 0 auto; --pad: clamp(2px, calc(100cqw / var(--n) * 0.075), 4px); }
+.vz-grid { width: min(100%, calc(var(--n) * var(--cell))); margin: 0 auto; --pad: clamp(2px, calc(100cqw / var(--n) * 0.075), 4px); }
 .vz-cells { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
 /* Every cell sits in the first column and is moved to its position, so a cell
    that changes position (a swap) slides there. The DOM order never changes. */
@@ -855,20 +859,21 @@ pre.shiki { background: var(--code-bg) !important; }
   display: grid; place-items: center; width: 100%; height: 100%;
   border: 1.5px solid var(--num-border); border-radius: 22%;
   background: var(--num-bg); color: var(--num-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 4px 10px -6px rgba(0, 0, 0, 0.5);
   font-family: var(--mono); font-weight: 600; letter-spacing: -0.04em;
-  font-size: clamp(9px, calc(100cqw / var(--n) * 0.34), 21px);
+  font-size: clamp(9px, min(calc(100cqw / var(--n) * 0.34), calc(var(--cell) * 0.38)), 32px);
   font-variant-numeric: tabular-nums;
   transition: color var(--vz-dur), border-color var(--vz-dur), background-color var(--vz-dur),
     box-shadow var(--vz-dur), transform var(--vz-dur) var(--vz-ease), opacity var(--vz-dur);
 }
 .vz-gold span {
   border-color: var(--gold); color: var(--gold); background: var(--active-bg);
-  box-shadow: 0 0 0 3px var(--glow-gold); transform: scale(1.06);
+  box-shadow: 0 0 0 3px var(--glow-gold), 0 0 22px var(--glow-gold); transform: scale(1.06);
 }
 .vz-steel span { border-color: var(--steel); color: var(--steel); background: var(--glow-steel); }
-.vz-dim span { border-color: var(--border); border-style: dashed; background: none; color: var(--muted); transform: scale(0.92); }
-.vz-ghost span { border-color: transparent; background: none; color: transparent; }
-.vz-dash span { border-style: dashed; border-color: var(--border-strong); background: none; }
+.vz-dim span { border-color: var(--border); border-style: dashed; background: none; box-shadow: none; color: var(--muted); transform: scale(0.92); }
+.vz-ghost span { border-color: transparent; background: none; box-shadow: none; color: transparent; }
+.vz-dash span { border-style: dashed; border-color: var(--border-strong); background: none; box-shadow: none; }
 
 .vz-idx { margin-top: 12px; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
 .vz-idx span { text-align: center; font-family: var(--mono); font-size: 10px; line-height: 14px; color: var(--muted); }
@@ -929,7 +934,7 @@ pre.shiki { background: var(--code-bg) !important; }
    length, so the nodes inside can measure the tree itself: .vz-tree is their size container,
    and 100cqw / --n inside it is exactly one node's column. */
 @property --rh { syntax: "<length>"; inherits: true; initial-value: 24px; }
-.vz-tree { container-type: inline-size; position: relative; margin-top: 4px; --rh: clamp(22px, calc(100cqw / var(--n)), 30px); height: calc(var(--rows) * var(--rh)); }
+.vz-tree { container-type: inline-size; position: relative; margin-top: 4px; --rh: clamp(22px, calc(100cqw / var(--n)), var(--level)); height: calc(var(--rows) * var(--rh)); }
 .vz-edges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .vz-edges line { stroke: var(--border-strong); stroke-width: 1.5; vector-effect: non-scaling-stroke; transition: stroke var(--vz-dur); }
 .vz-edges .vz-edge-on { stroke: var(--steel); stroke-width: 2; }
@@ -948,15 +953,43 @@ pre.shiki { background: var(--code-bg) !important; }
      (about 0.58em per mono character, leaving room for the pill's round ends), and the text is
      never taller than the pill (brackets reach about 1em; the inside is the row height minus
      7px). --len (the tree's longest label) is set on .vz-tree, so every node has the same size. */
-  font-size: clamp(7px, min(calc(100cqw / var(--n) * 0.36), calc((100cqw / var(--n) * 0.88 - 15px) / (var(--len, 1) * 0.58)), calc((var(--rh) - 9px) / 1.05)), 14px);
+  font-size: clamp(7px, min(calc(100cqw / var(--n) * 0.36), calc((100cqw / var(--n) * 0.88 - 15px) / (var(--len, 1) * 0.58)), calc((var(--rh) - 9px) / 1.05)), var(--node-max, 14px));
   white-space: nowrap; overflow: hidden;
   transition: color var(--vz-dur), border-color var(--vz-dur), background-color var(--vz-dur), box-shadow var(--vz-dur), transform var(--vz-dur);
 }
 /* Border and text follow the state, as on cells (.vz-node span above would otherwise win). */
-.vz-node.vz-gold span { background: linear-gradient(var(--active-bg), var(--active-bg)) var(--card-bottom); transform: none; border-color: var(--gold); color: var(--gold); box-shadow: 0 0 0 3px var(--glow-gold); }
+.vz-node.vz-gold span { background: linear-gradient(var(--active-bg), var(--active-bg)) var(--card-bottom); transform: none; border-color: var(--gold); color: var(--gold); box-shadow: 0 0 0 3px var(--glow-gold), 0 0 18px var(--glow-gold); }
 .vz-node.vz-steel span { background: linear-gradient(var(--glow-steel), var(--glow-steel)) var(--card-bottom); border-color: var(--steel); color: var(--steel); }
 .vz-node.vz-dim span { background: var(--card-bottom); transform: scale(0.82); border-style: dashed; color: var(--muted); }
 
+/* Calls view (components/views/CallsView.tsx): a call stack, inside the canvas beside the
+   picture. Roomy: a column of plates standing on a floor, newest on top, each with the line
+   it waits at. Tight (phones): one row of chips, oldest on the left, with the variables on
+   the label's line. Its room is fixed by --deep, the most calls ever open, so calls and
+   returns never move anything else. */
+.vz-calls { container-type: inline-size; min-width: 0; }
+.vz-calls-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 16px; font-family: var(--mono); font-size: 10px; line-height: 14px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.vz-calls-count { display: none; min-width: 20px; padding: 1px 6px; border: 1px solid var(--border-strong); border-radius: 999px; text-align: center; letter-spacing: 0; color: var(--text-2); }
+.vz-calls-vars { display: flex; gap: 12px; font-size: 11px; letter-spacing: 0; text-transform: none; }
+.vz-calls-vars b { color: var(--text); white-space: pre; }
+.vz-calls-body { position: relative; height: 28px; margin-top: 4px; }
+.vz-call {
+  position: absolute; top: 0; left: 0; width: calc(100% / var(--deep)); height: 100%; padding-right: 4px;
+  transform: translateX(calc(var(--at) * 100%));
+}
+.vz-call > div {
+  display: flex; align-items: center; justify-content: center; height: 100%; padding: 0 2px; overflow: hidden; white-space: nowrap;
+  border: 1.5px solid var(--steel); border-radius: 9px; background: var(--glow-steel); color: var(--steel);
+  font-family: var(--mono); font-size: clamp(8px, calc((100cqw / var(--deep) - 13px) / var(--len) / 0.6), 12px); font-variant-numeric: tabular-nums;
+  animation: vz-push var(--vz-dur) var(--vz-ease) both;
+  transition: color var(--vz-dur), border-color var(--vz-dur), background-color var(--vz-dur), box-shadow var(--vz-dur);
+}
+.vz-call b { font-weight: 600; letter-spacing: -0.02em; }
+.vz-call-top > div { border-color: var(--gold); background: var(--active-bg); color: var(--gold); box-shadow: 0 0 16px var(--glow-gold); }
+.vz-call-out > div { animation: vz-pop var(--vz-dur) ease-in both; }
+.vz-call-full, .vz-call-sub { display: none; }
+.vz .vz-calls-empty { position: absolute; inset: 0; display: grid; place-items: center; border: 1.5px dashed var(--border-strong); border-radius: 9px; font-size: 11.5px; line-height: 1.25; text-align: center; color: var(--muted); opacity: 0; transition: opacity var(--vz-dur); }
+.vz .vz-calls-empty.is-on { opacity: 1; }
 /* Map, bars and grid views (components/views/MoreViews.tsx). */
 /* The chips start at the left edge of the cells and may run on to the right edge of the picture. */
 .vz-map { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; min-height: 28px; margin-right: calc((100% - 100cqw) / 2); }
@@ -1014,88 +1047,321 @@ pre.shiki { background: var(--code-bg) !important; }
 .vz-lptr { position: relative; height: 15px; }
 .vz-lptr .vz-ptr span { line-height: 15px; }
 
-.vz-vars { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+.vz-vars { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
 .vz-var {
-  display: flex; align-items: baseline; gap: 8px; padding: 4px 10px; min-width: 96px; justify-content: space-between;
-  border: 1px solid var(--border); border-radius: 8px; font-family: var(--mono); font-size: 12px;
+  display: flex; align-items: baseline; gap: 8px; padding: 3px 12px; min-width: 88px; justify-content: space-between;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--card-bottom); font-family: var(--mono); font-size: 12px;
 }
 .vz-var span { color: var(--muted); }
-.vz-var b { color: var(--text); font-variant-numeric: tabular-nums; white-space: pre; }
+.vz-var b { text-align: right; color: var(--text); font-variant-numeric: tabular-nums; white-space: pre; }
+
+/* The canvas: a dotted board that holds the picture and, for recursions, the call stack. */
+.vz-canvas {
+  grid-area: canvas; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 10px;
+  border: 1px solid var(--border); border-radius: 16px;
+  background: radial-gradient(var(--dot) 1px, transparent 1.2px) 0 0 / 18px 18px, var(--code-bg);
+}
 
 /* Every narration line of the trace is stacked, hidden, in the same grid cell, so the
    box is exactly as tall as the longest one and never changes height while stepping. */
-.vz-say { display: grid; }
+.vz-say { grid-area: say; display: grid; align-items: center; padding-left: 12px; border-left: 3px solid var(--gold); }
 .vz-say > div { grid-area: 1 / 1; min-width: 0; }
 .vz-say-size { visibility: hidden; }
-.vz .vz-say p { font-size: 0.98rem; line-height: 1.45; color: var(--text); }
-.vz .vz-say .vz-answer { margin-top: 4px; font-weight: 700; color: var(--gold); opacity: 0; transition: opacity var(--vz-dur); }
+.vz .vz-say p { font-size: 0.95rem; line-height: 1.4; color: var(--text); }
+.vz .vz-say .vz-answer { margin-top: 2px; font-weight: 700; color: var(--gold); opacity: 0; transition: opacity var(--vz-dur); }
 .vz .vz-say .vz-answer-on { opacity: 1; animation: vz-fade var(--vz-dur); }
 @keyframes vz-fade { from { opacity: 0; } }
 
-.vz-scrub { width: 100%; height: 28px; margin: 0; accent-color: var(--gold); cursor: pointer; }
-.vz-buttons { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+/* Transport: like a video player. The scrub bar fills with gold up to the current step (--p). */
+.vz-controls { grid-area: controls; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "scrub count" "buttons speed"; align-items: center; gap: 2px 10px; }
+.vz-scrub {
+  grid-area: scrub; width: 100%; height: 24px; margin: 0; padding: 0; background: none; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+}
+.vz-scrub::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(90deg, var(--gold) var(--p), var(--border-strong) var(--p)); }
+.vz-scrub::-moz-range-track { height: 6px; border-radius: 999px; background: linear-gradient(90deg, var(--gold) var(--p), var(--border-strong) var(--p)); }
+.vz-scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border: 3px solid var(--gold); border-radius: 50%; background: var(--card-bottom); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+.vz-scrub::-moz-range-thumb { width: 12px; height: 12px; border: 3px solid var(--gold); border-radius: 50%; background: var(--card-bottom); }
+.vz-buttons { grid-area: buttons; display: flex; align-items: center; gap: 6px; }
+.vz-count { grid-area: count; min-width: 58px; text-align: right; font-family: var(--mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vz-speed { grid-area: speed; justify-self: end; }
 .vz-btn {
   display: inline-grid; place-items: center; min-width: 44px; height: 44px; padding: 0;
-  border: 1.5px solid var(--border-strong); border-radius: 12px;
+  border: 1px solid var(--border-strong); border-radius: 999px;
   background: var(--num-bg); color: var(--text); font: inherit; cursor: pointer;
+  transition: border-color 150ms, color 150ms, transform 150ms;
 }
-@media (hover: hover) { .vz-btn:hover:not(:disabled) { border-color: var(--accent-border); } }
-.vz-btn:disabled { opacity: 0.45; cursor: default; }
-.vz-btn svg { width: 20px; height: 20px; fill: currentColor; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.vz-play, .vz-go { background: var(--button-bg); color: var(--button-text); border-color: var(--copy-border); }
-.vz-play { min-width: 56px; }
-.vz-count { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (hover: hover) { .vz-btn:hover:not(:disabled) { border-color: var(--accent-border); color: var(--gold); } }
+.vz-btn:active:not(:disabled) { transform: scale(0.95); }
+.vz-btn:disabled { opacity: 0.4; cursor: default; }
+.vz-btn svg { width: 18px; height: 18px; fill: currentColor; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.vz-buttons .vz-btn { border-color: transparent; background: none; }
+.vz-buttons .vz-play { width: 60px; border-color: var(--accent-border); background: var(--gold-gradient); color: #1d1503; box-shadow: 0 6px 18px -8px var(--gold); }
+@media (hover: hover) { .vz-buttons .vz-play:hover:not(:disabled) { color: #1d1503; } }
+.vz-go { background: var(--button-bg); color: var(--button-text); border-color: var(--copy-border); }
 .vz-speed select {
-  height: 44px; padding: 0 8px; border: 1.5px solid var(--border-strong); border-radius: 12px;
-  background: var(--card-top); color: var(--text); font: inherit; font-size: 0.9rem; cursor: pointer;
+  height: 40px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 999px;
+  background: var(--card-top); color: var(--text); font-family: var(--mono); font-size: 13px; cursor: pointer;
 }
 
-.vz .vz-code { margin: 0; align-self: start; min-width: 0; }
-.vz-code-body { position: relative; }
+/* Pseudocode: the running line glows. */
+.vz-code-slot { min-width: 0; }
+.vz .vz-code { margin: 0; align-self: start; min-width: 0; border: 1px solid var(--border); border-radius: 16px; }
+.vz .vz-code .pseudo-head { padding: 7px 14px; font-size: 10px; letter-spacing: 0.14em; }
+/* One box scrolls both ways, so a sideways scrollbar sits at its bottom edge, never under the last line.
+   The body is as wide as its longest line, so the running line's glow reaches the end. */
+.vz-code-scroll { max-height: 40svh; overflow: auto; overscroll-behavior-x: contain; scroll-behavior: smooth; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.vz-code-body { position: relative; width: max-content; min-width: 100%; }
 .vz-code-mark {
-  position: absolute; left: 0; right: 0; top: 12px; height: 22px;
-  background: var(--active-bg); box-shadow: inset 3px 0 0 var(--gold);
+  position: absolute; left: 0; right: 0; top: 8px; height: 22px;
+  background: linear-gradient(90deg, var(--glow-gold), var(--active-bg) 45%, transparent); box-shadow: inset 3px 0 0 var(--gold);
   transform: translateY(calc(var(--line) * 22px)); transition: transform var(--vz-dur) cubic-bezier(0.22, 1, 0.36, 1);
 }
 .vz .vz-code pre.shiki {
-  position: relative; margin: 0; padding: 12px 0 12px 12px; border: 0; border-radius: 0;
+  position: relative; margin: 0; padding: 8px 0 8px 12px; border: 0; border-radius: 0; overflow: visible;
   background: none !important; font-size: 12.5px; line-height: 22px;
 }
 .vz .vz-code .shiki .line::before { margin-right: 1em; }
+.vz .vz-code pre.shiki > code { padding-right: 10px; }
 
-/* Workbench layout. Phone: picture and controls, then tabs for pseudocode or input.
-   From 760px: input along the top, picture left, pseudocode right. The pseudocode box
-   never grows the player: it takes the left column's height and scrolls inside. */
-.vz { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "left" "tabs" "panel"; }
-.vz-loading { display: grid; }
-.vz-left { grid-area: left; }
-.vz-tabs { grid-area: tabs; display: flex; gap: 8px; }
-.vz-tab {
-  flex: 1; height: 40px; border: 1.5px solid var(--border-strong); border-radius: 10px;
-  background: none; color: var(--muted); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer;
+/* Input. Every box shows its name and what it accepts, on every screen. Wide: along the top.
+   Phones: a summary line (.vz-summary); Edit opens the form in place of the player, right
+   under the line that was tapped, so the keyboard never covers it. */
+.vz-summary { grid-area: bar; display: flex; align-items: stretch; min-width: 0; }
+.vz-summary:has(.vz-edit) { border: 1px solid var(--border-strong); border-radius: 14px; background: var(--inline-code-bg); }
+.vz-edit {
+  flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 4px; min-height: 46px; padding: 4px 0 4px 14px;
+  border: 0; border-radius: 14px; background: none; color: var(--text);
+  font: inherit; text-align: left; cursor: pointer;
 }
-.vz-tab[aria-selected="true"] { color: var(--text); border-color: var(--accent-border); background: var(--active-bg); }
-.vz-code-slot, .vz-inputs { grid-area: panel; min-width: 0; }
-.vz[data-panel="code"] .vz-inputs, .vz[data-panel="input"] .vz-code-slot { display: none; }
-.vz-code-scroll { max-height: 38svh; overflow-y: auto; scroll-behavior: smooth; }
-
-.vz-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
-.vz-field { flex: 1 1 100%; display: grid; gap: 4px; min-width: 0; font-size: 0.82rem; font-weight: 600; color: var(--text); }
-.vz-field small { font-weight: 500; color: var(--muted); }
+.vz-edit-text { flex: 1; min-width: 0; display: grid; }
+.vz-edit-text small, .vz-edit-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vz-edit-text small { font-size: 11px; line-height: 15px; color: var(--muted); }
+.vz-edit-text b { display: flex; white-space: pre; }
+.vz-edit-text b span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.vz-edit-text b .is-int { flex: none; }
+.vz-edit-text b { font-family: var(--mono); font-size: 14px; line-height: 19px; font-weight: 600; }
+.vz-edit-tag { flex: none; display: grid; place-items: center; width: 44px; color: var(--gold); }
+.vz-edit-tag svg, .vz-summary .vz-btn svg { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.vz-summary .vz-btn { min-width: 46px; height: auto; border-radius: 14px; }
+.vz-edit + .vz-btn { border-color: transparent; background: none; color: var(--text-2); }
+.vz-edit-title { flex: 1; align-self: center; font-family: var(--title); font-size: 1.05rem; color: var(--text); }
+.vz .vz-goal { grid-area: goal; display: none; font-size: 0.86rem; line-height: 1.4; color: var(--muted); }
+.vz-inputs { min-width: 0; display: grid; gap: 6px 10px; }
+.vz-form { display: contents; }
+.vz-fields { grid-area: fields; min-width: 0; display: flex; align-items: flex-end; gap: 10px; }
+.vz-field { min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "name limits" "box box"; align-items: baseline; gap: 4px 8px; }
+.vz-field-name { grid-area: name; font-size: 0.8rem; font-weight: 700; line-height: 1.3; color: var(--text); }
+.vz-field small { grid-area: limits; font-size: 0.75rem; line-height: 1.3; color: var(--muted); }
+.vz-field-box {
+  grid-area: box; display: flex; align-items: center; height: 42px; overflow: hidden;
+  border: 1px solid var(--border-strong); border-radius: 12px; background: var(--inline-code-bg);
+}
+.vz-field-box:focus-within { border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--glow-gold); }
+.vz-field-box:has([aria-invalid="true"]) { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-bg); }
 .vz-field input {
-  width: 100%; min-width: 0; height: 40px; padding: 0 12px;
-  border: 1.5px solid var(--border-strong); border-radius: 10px;
-  background: var(--inline-code-bg); color: var(--text); font-family: var(--mono); font-size: 16px;
+  flex: 1 1 0; width: 100%; min-width: 0; height: 100%; padding: 0 14px; border: 0; outline: none;
+  background: none; color: var(--text); font-family: var(--mono); font-size: 16px;
 }
-.vz-field input[aria-invalid="true"] { border-color: var(--gold); }
-.vz-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.vz-actions .vz-btn { height: 40px; }
-.vz-text-btn { padding: 0 14px; font-size: 0.88rem; font-weight: 600; }
-.vz-status { min-height: 1.5em; margin-top: 8px; font-size: 0.88rem; line-height: 1.5; }
-.vz .vz-error { font-weight: 600; color: var(--gold); }
+.vz-step { display: none; flex: none; width: 48px; height: 100%; padding: 0; border: 0; background: none; color: var(--text); font: 600 22px/1 var(--mono); cursor: pointer; }
+.vz-step:first-child { border-right: 1px solid var(--border-strong); }
+.vz-step:last-child { border-left: 1px solid var(--border-strong); }
+.vz-step:disabled { opacity: 0.35; cursor: default; }
+.vz-field-ints { flex: 3 1 0; }
+.vz-field-int { flex: 1 1 0; }
+.vz-field-text { flex: 2 1 0; }
+.vz-actions { grid-area: actions; display: flex; gap: 8px; }
+.vz-actions .vz-btn { height: 42px; }
+.vz-text-btn { padding: 0 16px; font-size: 0.88rem; font-weight: 600; }
+.vz .vz-hint, .vz .vz-error { grid-area: status; min-height: 1.4em; font-size: 0.86rem; line-height: 1.4; }
+.has-error > .vz-hint { visibility: hidden; }
+.vz .vz-error { font-weight: 600; color: var(--danger); }
 .vz .vz-hint, .vz .vz-lock { color: var(--muted); }
 .vz .vz-lock { font-size: 0.92rem; }
 
+/* ---- The layouts. One structure everywhere: input, canvas, code, caption, transport. ---- */
+/* Phone: one column, the transport last, under the thumb. */
+.vz { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "canvas" "say" "panel" "controls"; }
+.vz-code-slot, .vz-inputs { grid-area: panel; }
+.has-calls .vz-vars { display: none; }
+@container vzbox (max-width: 719px) {
+  .vz[data-panel="code"] .vz-inputs,
+  .vz[data-panel="input"] :is(.vz-code-slot, .vz-canvas, .vz-say, .vz-controls, .vz-goal) { display: none; }
+  .vz.has-calls { --cell: 44px; }
+  /* The editor: name, a big box (whole numbers get - and +), then what it accepts. */
+  .vz[data-panel="input"] { grid-template-areas: "bar" "panel"; }
+  .vz-inputs { gap: 14px; padding: 2px; }
+  .vz-fields { flex-direction: column; align-items: stretch; gap: 14px; }
+  .vz-field { flex: none; grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "box" "limits"; gap: 5px; }
+  .vz-field-name { font-size: 0.9rem; }
+  .vz-field small { font-size: 0.8rem; }
+  .vz-field-box { height: 50px; }
+  .vz-field-int input { text-align: center; }
+  .vz-field-int .vz-step { display: block; }
+  .vz-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .vz-actions .vz-btn { height: 48px; border-radius: 12px; }
+  .vz-actions .vz-go { grid-column: 1 / -1; }
+  .vz-inputs { grid-template-areas: "hint" "fields" "actions"; }
+  .vz-inputs.has-error { grid-template-areas: "hint" "fields" "status" "actions"; }
+  .vz .vz-hint { grid-area: hint; visibility: visible; }
+  .vz .vz-error:empty { display: none; }
+  .vz-stack-label { margin-top: 5px; }
+  .vz-stage .vz-stack-label:first-child { margin-top: 0; }
+  .vz .vz-code .pseudo-head { padding: 5px 12px; }
+}
+/* Tablet and up: input along the top, canvas and caption left, code right, transport across. */
+@container vzbox (min-width: 720px) {
+  .vz {
+    --cell: 64px; --level: 37px;
+    padding: 14px 16px; gap: 12px 14px; min-height: min(calc(100svh - var(--header-h) - 24px - var(--page-top, 0px)), 640px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+    grid-template-areas: "inputs inputs" "canvas code" "say code" "controls controls";
+    grid-template-rows: auto minmax(min-content, 1fr) auto auto;
+  }
+  .vz-summary, .vz .vz-goal { display: none; }
+  .vz-inputs { grid-area: inputs; }
+  .vz-code-slot { grid-area: code; position: relative; min-height: 180px; }
+  .vz-inputs { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "fields fields" "status actions"; align-items: end; }
+  .vz .vz-hint, .vz .vz-error { align-self: center; }
+  .vz-actions .vz-btn { height: 38px; }
+  .vz .vz-code { position: absolute; inset: 0; align-self: stretch; height: 100%; display: flex; flex-direction: column; }
+  .vz-code-scroll { flex: 1 1 auto; min-height: 0; max-height: none; }
+  .vz .vz-code pre.shiki { font-size: clamp(12px, 1.25cqw, 12.5px); }
+  .vz-canvas { padding: 14px; gap: 14px; }
+  .vz-say { min-height: 44px; }
+  .vz-controls { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "buttons scrub count speed"; gap: 14px; }
+}
+/* Roomy enough for the stack to stand beside the picture: wide players, and tall tablets
+   (where the code moves below a full-width canvas). */
+@container vzbox (min-width: 1000px) {
+  .vz-inputs { grid-template-areas: "fields actions" "status status"; }
+  .vz-actions .vz-btn { height: 42px; }
+}
+@container vzbox (min-width: 900px) {
+  .vz { grid-template-columns: minmax(0, 1fr) clamp(330px, 38%, 540px); }
+}
+@media (min-height: 1020px) {
+  @container vzbox (min-width: 720px) and (max-width: 899px) {
+    .vz {
+      min-height: min(calc(100svh - var(--header-h) - 24px - var(--page-top, 0px)), 860px); grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "inputs" "canvas" "say" "code" "controls"; grid-template-rows: auto minmax(min-content, 1.4fr) auto minmax(164px, 1fr) auto;
+      --cell: 60px; --level: 38px; gap: 10px;
+    }
+    .vz-code-slot { min-height: 164px; }
+  }
+}
+@container vzbox (min-width: 900px) {
+  .has-calls .vz-canvas { display: grid; grid-template-columns: minmax(0, 1fr) 186px; align-items: center; }
+  .has-calls .vz-vars { display: flex; }
+  .vz-calls {
+    --call-h: 46px; align-self: stretch; display: flex; flex-direction: column; padding: 10px;
+    border: 1px solid var(--border); border-radius: 12px; background: linear-gradient(180deg, transparent, var(--glow-steel)) var(--card-bottom);
+  }
+  .vz-calls-vars, .vz-call-short { display: none; }
+  .vz-calls-count { display: inline-block; }
+  .vz-call-full { display: block; }
+  .vz-call-sub { display: flex; justify-content: space-between; gap: 8px; width: 100%; font-size: 10px; line-height: 14px; opacity: 0.92; }
+  /* The floor the stack stands on. */
+  .vz-calls-body { flex: 1 1 auto; height: auto; min-height: calc(var(--deep) * var(--call-h) + 3px); margin-top: 8px; border-bottom: 3px solid var(--border-strong); border-radius: 0 0 3px 3px; }
+  .vz-call { top: auto; bottom: 2px; width: 100%; height: var(--call-h); padding: 2px 0; transform: translateY(calc(var(--at) * -100%)); }
+  .vz-call > div { flex-direction: column; align-items: flex-start; padding: 0 9px; font-size: min(12px, calc((100cqw - 22px) / var(--full) / 0.6)); line-height: 16px; }
+  .vz .vz-calls-empty { top: auto; bottom: 2px; height: calc(var(--call-h) - 4px); }
+}
+@media (min-height: 1020px) {
+  @container vzbox (min-width: 720px) and (max-width: 899px) {
+    .has-calls .vz-canvas { display: grid; grid-template-columns: minmax(0, 1fr) 186px; align-items: center; }
+    .has-calls .vz-vars { display: flex; }
+    .vz-calls {
+      --call-h: 46px; align-self: stretch; display: flex; flex-direction: column; padding: 10px;
+      border: 1px solid var(--border); border-radius: 12px; background: linear-gradient(180deg, transparent, var(--glow-steel)) var(--card-bottom);
+    }
+    .vz-calls-vars, .vz-call-short { display: none; }
+    .vz-calls-count { display: inline-block; }
+    .vz-call-full { display: block; }
+    .vz-call-sub { display: flex; justify-content: space-between; gap: 8px; width: 100%; font-size: 10px; line-height: 14px; opacity: 0.92; }
+    /* The floor the stack stands on. */
+    .vz-calls-body { flex: 1 1 auto; height: auto; min-height: calc(var(--deep) * var(--call-h) + 3px); margin-top: 8px; border-bottom: 3px solid var(--border-strong); border-radius: 0 0 3px 3px; }
+    .vz-call { top: auto; bottom: 2px; width: 100%; height: var(--call-h); padding: 2px 0; transform: translateY(calc(var(--at) * -100%)); }
+    .vz-call > div { flex-direction: column; align-items: flex-start; padding: 0 9px; font-size: min(12px, calc((100cqw - 22px) / var(--full) / 0.6)); line-height: 16px; }
+    .vz .vz-calls-empty { top: auto; bottom: 2px; height: calc(var(--call-h) - 4px); }
+  }
+}
+/* A short laptop screen: tighten everything a little so a whole player fits without scrolling. */
+@media (max-height: 740px) {
+  @container vzbox (min-width: 720px) {
+    .vz { --cell: 44px; --level: 25px; padding: 10px 14px; gap: 8px 12px; }
+    .vz-canvas { padding: 10px; }
+    .vz-idx { margin-top: 9px; }
+    .vz-ptrs { height: 26px; }
+    .vz-stack-label { margin-top: 4px; }
+    .vz-vars { margin-top: 6px; }
+    .vz-inputs { gap: 4px 10px; }
+    .vz-bars { height: 76px; }
+    .vz-field-box, .vz-btn, .vz-actions .vz-btn, .vz-speed select { height: 36px; }
+    .vz-calls { --call-h: 39px; padding: 8px 10px; }
+    .vz-call-sub { line-height: 12px; }
+  }
+}
+/* Big monitors: everything scales up with the room. */
+@media (min-height: 900px) {
+  @container vzbox (min-width: 1000px) {
+    .vz { --cell: 68px; --level: 40px; min-height: min(calc(100svh - var(--header-h) - 24px - var(--page-top, 0px)), 760px); }
+    .vz .vz-say p { font-size: 1.08rem; }
+    .vz .vz-code pre.shiki { font-size: clamp(12.5px, 1.2cqw, 14px); }
+    .has-calls .vz-canvas { grid-template-columns: minmax(0, 1fr) 214px; }
+    .vz-calls { --call-h: 52px; }
+  }
+}
+@media (min-height: 900px) {
+  @container vzbox (min-width: 1400px) {
+    .vz { --cell: 84px; --level: 48px; --node-max: 18px; min-height: min(calc(100svh - var(--header-h) - 24px - var(--page-top, 0px)), 860px); }
+    .vz .vz-say p { font-size: 1.15rem; }
+    .vz .vz-code pre.shiki { font-size: 14.5px; }
+    .has-calls .vz-canvas { grid-template-columns: minmax(0, 1fr) 260px; }
+    .vz-calls { --call-h: 60px; }
+    .vz-call > div { font-size: min(14px, calc((100cqw - 22px) / var(--full) / 0.6)); line-height: 20px; }
+    .vz-call-sub { font-size: 12px; line-height: 16px; }
+  }
+}
+/* A tall phone has room for the goal as well. */
+@media (min-height: 780px) {
+  @container vzbox (max-width: 719px) {
+    .vz[data-panel="code"] { grid-template-areas: "bar" "goal" "canvas" "say" "panel" "controls"; }
+    .vz[data-panel="code"] .vz-goal { display: block; }
+  }
+}
+@media (max-width: 480px) {
+  .vz .vz-code pre.shiki { font-size: 11px; padding-left: 8px; }
+  .vz .vz-code .shiki .line::before { margin-right: 0.8em; }
+}
+@media (max-width: 380px) {
+  .vz { padding: 10px; }
+  .vz-buttons { gap: 2px; }
+}
+/* A short phone: smaller pictures and text, so one screen still holds the player. */
+@media (max-height: 720px) {
+  @container vzbox (max-width: 719px) {
+    .vz { gap: 7px; --cell: 44px; --level: 22px; padding-block: 9px; }
+    .vz.has-calls { --cell: 36px; }
+    .vz-canvas { padding: 7px 10px; gap: 7px; }
+    .vz-map { gap: 4px; min-height: 22px; }
+    .vz-entry { gap: 4px; padding: 1px 6px; font-size: 11px; line-height: 16px; }
+    .vz-idx { margin-top: 8px; }
+    .vz-ptrs { height: 26px; }
+    .vz-bars { height: 72px; }
+    .vz-edit { min-height: 44px; padding-block: 2px; }
+
+    .vz-say { min-height: 0; }
+    .vz .vz-code .pseudo-head { padding-block: 3px; }
+    .vz-scrub { height: 20px; }
+    .vz-btn, .vz-speed select { height: 38px; }
+    .vz .vz-say p { font-size: 0.9rem; line-height: 1.35; }
+    .vz-calls-body { height: 26px; margin-top: 2px; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vz *, .vz *::before, .vz *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
 /* /visualize gallery and the one-pattern pages */
 .vz-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); margin: 12px 0 8px; }
 .prose a.vz-card {
@@ -1113,7 +1379,7 @@ pre.shiki { background: var(--code-bg) !important; }
 }
 .vz-one .vz-crumb { margin: 0 0 4px; font-size: 0.88rem; color: var(--muted); }
 .vz-one h1 { margin: 0 0 4px; font-size: clamp(1.5rem, 3.4vw, 2rem); }
-.vz-one .vz { margin: 12px 0 0; }
+.vz-one .vz-box { margin: 10px 0 0; }
 
 /* Sign-in gate (components/VisualizerGate.tsx, only built with accounts on). The box stands
    where the player will be and keeps roughly its height, so nothing jumps when it swaps.
@@ -1122,11 +1388,11 @@ pre.shiki { background: var(--code-bg) !important; }
 .vz-gate {
   display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); min-height: 420px;
   margin: 24px 0; padding: 16px;
-  border: 1.5px solid var(--border); border-radius: var(--radius);
-  background: linear-gradient(180deg, var(--card-top), var(--card-bottom));
-  box-shadow: var(--card-shadow);
+  border: 1px solid var(--border); border-radius: 22px;
+  background: radial-gradient(70% 130px at 50% 0, var(--glow-gold), transparent), linear-gradient(180deg, var(--card-top), var(--card-bottom));
+  box-shadow: var(--card-shadow), 0 18px 50px -30px rgba(0, 0, 0, 0.55);
 }
-.vz-one .vz-gate { margin: 12px 0 0; }
+.vz-one .vz-gate { margin: 10px 0 0; }
 .vz-gate-main { min-width: 0; display: flex; flex-direction: column; }
 .vz-gate .vz-gate-problem { margin: 0; color: var(--text); font-size: 0.95rem; }
 .vz-gate .vz-gate-blurb { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; }
@@ -1156,65 +1422,21 @@ pre.shiki { background: var(--code-bg) !important; }
 :root[data-acct] .vz-gate-lock.is-wait { visibility: hidden; }
 /* A browser that has signed in before most likely gets the player: keep about its height. */
 @media (max-width: 759px) {
-  /* Phone players fit the screen since 19 November 2026 (546 to 759 px at 360 and 390 px wide). */
-  :root[data-acct] .vz-gate.is-wait { min-height: min(680px, calc(100svh - 100px)); }
+  :root[data-acct] .vz-gate.is-wait { min-height: min(620px, calc(100svh - 100px)); }
 }
 @media (min-width: 760px) {
-  .vz-gate { min-height: 480px; padding: 16px 20px; column-gap: 20px; grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr); }
+  .vz-gate { min-height: min(calc(100svh - var(--header-h) - 80px), 640px); padding: 14px 16px; column-gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); }
 }
 
-@media (min-width: 760px) {
-  .vz {
-    padding: 16px 20px; column-gap: 20px;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr); grid-template-areas: "inputs inputs" "left code";
-  }
-  .vz-tabs { display: none; }
-  .vz-inputs { grid-area: inputs; }
-  .vz-code-slot { grid-area: code; position: relative; min-height: 220px; }
-  .vz[data-panel] .vz-inputs, .vz[data-panel] .vz-code-slot { display: block; }
-  .vz .vz-code { position: absolute; inset: 0 0 auto 0; max-height: 100%; display: flex; flex-direction: column; }
-  .vz-code-scroll { flex: 1 1 auto; min-height: 0; max-height: none; }
-  .vz-form { flex-wrap: nowrap; }
-  .vz-field-ints { flex: 3 1 0; }
-  .vz-field-int { flex: 1 1 0; }
-  .vz-field-text { flex: 2 1 0; }
-  .vz-actions { flex: none; flex-wrap: nowrap; }
-}
-/* A short laptop screen: tighten everything a little so a whole player fits without scrolling. */
-@media (min-width: 760px) and (max-height: 700px) {
-  .vz { padding-block: 12px; row-gap: 8px; }
-  .vz-one .vz { margin-top: 6px; }
-  .vz-left { gap: 8px; }
-  .vz-stage { padding: 0; }
-  .vz-grid { width: min(100%, calc(var(--n) * 44px)); }
-  .vz-idx { margin-top: 9px; }
-  .vz-ptrs { height: 26px; }
-  .vz-stack-label { margin-top: 4px; }
-  .vz-status { margin-top: 4px; }
-  .vz-tree { --rh: clamp(22px, calc(100cqw / var(--n)), 24px); }
-  .vz-bars { height: 76px; }
-  .vz-scrub { height: 22px; }
-  .vz-btn, .vz-speed select { height: 38px; }
-}
-@media (max-width: 480px) {
-  .vz .vz-code pre.shiki { font-size: 11px; padding-left: 8px; }
-  .vz .vz-code .shiki .line::before { margin-right: 0.8em; }
-}
-@media (max-width: 380px) {
-  .vz { padding: 12px; }
-  .vz-buttons { gap: 6px; }
-  .vz-btn { min-width: 38px; }
-  .vz-play { min-width: 46px; }
-  .vz-text-btn { padding: 0 10px; }
-  .vz-speed select { padding: 0 2px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .vz *, .vz *::before, .vz *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
-}
 
 /* One-pattern pages keep the player on the first screen: the crumb replaces the Back
    button, and the title shares its line. */
 body:has(.vz-one) .back-button { display: none; }
+.vz-one .vz { --page-top: 66px; }
+/* Edges line up with the page: a pattern's own page has the header's width, and in a post
+   the player keeps to the reading column like everything else. */
+.site-main:has(.vz-one) { max-width: var(--shell-max); }
+@media (max-width: 640px) { .site-main:has(.vz-one) { padding-top: 8px; } }
 .vz-one { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; }
 .vz-one h1 { order: -1; font-size: clamp(1.3rem, 3vw, 1.6rem); }
 .vz-one > :not(h1):not(.vz-crumb) { flex: 1 1 100%; min-width: 0; }

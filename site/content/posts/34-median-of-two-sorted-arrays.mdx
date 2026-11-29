@@ -256,6 +256,16 @@ In Java and C++ the missing edges use the smallest and largest 32-bit integers, 
 | Extra space | O(1) | A few numbers |
 | Merge, then pick | O(m + n) | The slow way it replaces |
 
-## How it was tested
+## How the complexity is calculated
 
-The cut search was run in Java, Python, C++ and JavaScript on 1,315 inputs: hand-picked cases (the LeetCode examples, one array empty, equal values, the 10⁶ limits, one short and one long array, negatives), two arrays of 1,000 random values, and random small pairs of up to 7 values each. Every output matched a brute force that merges both arrays and takes the middle. The cuts tried in the walk-through and the quick-check answer come from running the code.
+### Time
+
+Only the cut in the **shorter** row is searched; the cut in the other row follows from it by one subtraction. A row of m values has m + 1 possible cuts, and each turn does one compare and keeps half of them. So the loop takes at most log₂(m + 1) turns, rounded up: 2 for a row of 3, and 10 for a row of 1,000.
+
+After the loop a fixed number of edges is read. So the time is **O(log(min(m, n)))**. Swapping the rows at the start is what puts the shorter one in the formula, and it also keeps `half - i` inside the longer row.
+
+Merging both rows and taking the middle walks m + n values: 7 in the example, 2,000 for two rows of 1,000.
+
+### Space
+
+The cut, the two ends and up to four edge values, and nothing is merged or copied: **O(1)**. The swap at the start is one extra call, never more.

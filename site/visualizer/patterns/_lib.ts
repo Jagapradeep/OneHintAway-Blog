@@ -1,6 +1,6 @@
 // Building blocks shared by the pattern files: views, steps, and the checks
 // most patterns need. No DOM, no React (the build check imports this in Node).
-import type { ArrayView, CellState, Input, Pointer, Step, View, Win } from "../schema.ts";
+import type { ArrayView, CallFrame, CallsView, CellState, Input, Pointer, Step, View, Win } from "../schema.ts";
 import { strayNumber } from "../schema.ts";
 
 /** A value with a stable id, so its cell can slide when it changes position. */
@@ -26,6 +26,9 @@ export function arr(
 ): ArrayView {
   return { kind: "array", id, ...more, cells: t.map((x, i) => ({ id: x.id, v: x.v, state: x.v === "" ? "dash" : state(i) })), pointers };
 }
+
+/** The call stack, oldest call first. */
+export const calls = (frames: CallFrame[]): CallsView => ({ kind: "calls", id: "calls", label: "Call stack", frames });
 
 export const step = (line: number, say: string, views: View[], v: Record<string, number | string> = {}): Step => ({
   line,
@@ -63,6 +66,7 @@ function facts(input: Input, s: Step): number[] {
     else if (v.kind === "bars") add(v.bars.map((b, i) => [b.h, b.water, i]));
     else if (v.kind === "grid") add(v.rows.map((r, y) => r.map((c, x) => [c.v, x, y])));
     else if (v.kind === "list") add(v.nodes.map((nd) => nd.v));
+    else if (v.kind === "calls") add(v.frames.map((f) => (f.call.match(/\d+/g) ?? []).map(Number)));
   }
   return out;
 }

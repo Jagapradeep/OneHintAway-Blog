@@ -1,10 +1,11 @@
 // The backtracking template: choose, explore, undo (post 38). The player walks
 // permute, the post's first worked example; the post's pseudocode also holds
 // find (combination sum). The tree is every choice the search makes; the path
-// from the top to the gold node is the current path.
+// from the top to the gold node is the current path, and the calls along it are
+// the call stack.
 import type { Answer, ArrayView, Input, Pattern, Step, TreeNode, TreeView } from "../schema.ts";
-import { treeOf, varOf } from "../schema.ts";
-import { arr, list, pick, sayOk, step, tiles } from "./_lib.ts";
+import { callsOf, treeOf, varOf } from "../schema.ts";
+import { arr, calls, eq, list, pick, sayOk, step, tiles } from "./_lib.ts";
 
 const pseudocode = [
   "function permute(nums, used, path, out):",
@@ -56,7 +57,22 @@ function* run(input: Input): Generator<Step, Answer, void> {
   let at = "r";
   let ptr = -1;
   const t = tiles(nums);
-  const snap = (line: number, say: string) => {
+  // One frame per node on the path to the running call; the ones above it wait at their call (line 8).
+  const frames = (line: number, made: boolean) => {
+    const on = at ? at.split(".") : [];
+    return on.map((_, d) => {
+      const top = d === on.length - 1;
+      const so = on.slice(1, d + 1).map((i) => nums[Number(i)]);
+      return {
+        id: on.slice(0, d + 1).join("."),
+        call: `permute(path = ${box(so)})`,
+        short: so.length ? `path ${so.join(" ")}` : "path [ ]",
+        line: !top ? 8 : made ? 0 : line,
+        note: top ? undefined : `chose ${nums[Number(on[d + 1])]}`,
+      };
+    });
+  };
+  const snap = (line: number, say: string, made = false) => {
     const nodes: TreeNode[] = all.map((nd) => ({
       id: nd.id, v: nd.v, parent: nd.parent,
       state: nd.id === at ? "gold" : at.startsWith(`${nd.id}.`) ? "steel" : finished.has(nd.id) ? "dim" : "plain",
@@ -64,6 +80,7 @@ function* run(input: Input): Generator<Step, Answer, void> {
     return step(line, say, [
       { kind: "tree", id: "tree", nodes } as TreeView,
       arr("nums", t, (i) => (i === ptr ? "gold" : used[i] ? "steel" : "plain"), [], { label: "nums: steel = used" }),
+      calls(frames(line, made)),
     ], { path: box(path.map((i) => nums[i])), saved: out.length });
   };
 
@@ -85,7 +102,7 @@ function* run(input: Input): Generator<Step, Answer, void> {
       used[i] = true;
       path.push(i);
       at = `${here}.${i}`;
-      yield snap(6, `Choose nums[${i}] = ${nums[i]}: mark it used. The path is ${box(path.map((k) => nums[k]))}.`);
+      yield snap(8, `Choose nums[${i}] = ${nums[i]}, mark it used, call permute with path ${box(path.map((k) => nums[k]))}.`, true);
       yield* permute();
       at = here;
       path.pop();
@@ -97,7 +114,7 @@ function* run(input: Input): Generator<Step, Answer, void> {
     finished.add(here);
   }
 
-  yield snap(0, "Start with nothing used and an empty path.");
+  yield snap(0, "Start with nothing used and an empty path.", true);
   yield* permute();
   at = "";
   yield snap(11, `Every order is saved: ${out.length} in all.`);
@@ -109,7 +126,7 @@ function check(input: Input, s: Step, prev: Step | null, isLast: boolean): strin
   const tv = treeOf(s, "tree");
   const a = s.views[1] as ArrayView;
   const saved = varOf(s, "saved") as number;
-  if (!tv || s.views.length !== 2 || a?.id !== "nums") return "needs the tree and nums";
+  if (!tv || s.views.length !== 3 || a?.id !== "nums" || !callsOf(s)) return "needs the tree, nums and the call stack";
   if (a.cells.some((c, i) => c.v !== nums[i])) return "nums must be the input";
   const byId = new Map(tv.nodes.map((nd) => [nd.id, nd]));
   const gold = tv.nodes.filter((nd) => nd.state === "gold");
@@ -117,6 +134,7 @@ function check(input: Input, s: Step, prev: Step | null, isLast: boolean): strin
   const chain: string[] = [];
   for (let id: string | undefined = gold[0]?.id; id !== undefined; id = byId.get(id)?.parent) chain.unshift(id);
   if (tv.nodes.some((nd) => (nd.state === "steel") !== (chain.includes(nd.id) && nd.id !== gold[0]?.id))) return "only the path to the current call is lit";
+  if (!eq(callsOf(s)!.frames.map((f) => f.id), chain)) return "the call stack must be the path to the current call";
   // The path is the values on the way down; the used cells are exactly the ones on it.
   const idx = chain.slice(1).map((id) => Number(id.slice(id.lastIndexOf(".") + 1)));
   if (varOf(s, "path") !== (idx.length ? idx.map((i) => nums[i]).join(" ") : "[ ]")) return "path must be the values on the way to the current call";
@@ -128,7 +146,7 @@ function check(input: Input, s: Step, prev: Step | null, isLast: boolean): strin
     if (c.state === "plain" && idx.includes(i)) return `cell ${i} is on the path but not lit`;
   }
   if (s.line === 5 && (ptr === undefined || !idx.includes(ptr))) return "'skip' only for a used value";
-  if (s.line === 6 && idx[idx.length - 1] !== ptr) return "the chosen value ends the path";
+  if (s.line === 8 && idx[idx.length - 1] !== ptr) return "the chosen value ends the path";
   if (s.line === 2 && idx.length !== nums.length) return "a copy is saved only when the path is full";
   const leaves = tv.nodes.filter((nd) => nd.id.split(".").length === nums.length + 1 && nd.state === "dim").length + (s.line === 2 ? 1 : 0);
   if (saved !== leaves) return `${saved} orders saved, ${leaves} done`;

@@ -1,5 +1,5 @@
 // One Hint Away step schema, version 2: a step is a list of typed views.
-// Each view kind (array, stack, tree, map, bars, grid, list) has its own shape, its own
+// Each view kind (array, stack, tree, map, bars, grid, list, calls) has its own shape, its own
 // stable ids, its own generic check below and its own drawing component.
 // The same JSON is produced by the TypeScript patterns in ./patterns (for the
 // website player) and by viz_steps() in post-kit/viz/<pattern>/ref.py (for the
@@ -161,7 +161,29 @@ export interface ListView {
   pointers: ListPointer[];
 }
 
-export type View = ArrayView | StackView | TreeView | MapView | BarsView | GridView | ListView;
+export interface CallFrame {
+  /** Stable across steps and unique in its view, so calls and returns can animate. */
+  id: string;
+  /** The call as the wide screen shows it, such as "build(i = 2)". */
+  call: string;
+  /** The same call in a few letters, for the one-row strip on phones. */
+  short: string;
+  /** Pseudocode line (0-based) this call stands on: the one it waits at, or runs. */
+  line: number;
+  /** What this call has done so far, in two or three words. */
+  note?: string;
+}
+
+/** The call stack of a recursion, oldest call first. The last frame is the one running.
+ *  The player draws it beside the pseudocode, not in the picture. */
+export interface CallsView {
+  kind: "calls";
+  id: string;
+  label?: string;
+  frames: CallFrame[];
+}
+
+export type View = ArrayView | StackView | TreeView | MapView | BarsView | GridView | ListView | CallsView;
 
 export interface Var {
   name: string;
@@ -397,6 +419,31 @@ function checkList(v: ListView, first: ListView): string | null {
   return null;
 }
 
+/** Rules every calls view must obey. `prev` is the same view on the step before. */
+function checkCalls(v: CallsView, prev: CallsView | undefined, s: Step, lines: number): string | null {
+  if (!Array.isArray(v.frames)) return "no frame list";
+  const ids = new Set<string>();
+  for (const f of v.frames) {
+    if (!f.id || ids.has(f.id)) return `frame id "${f.id}" is missing or repeated`;
+    ids.add(f.id);
+    if (!f.call || !f.short) return `frame "${f.id}" has no call or no short name`;
+    if (!Number.isInteger(f.line) || f.line < 0 || f.line >= lines) return `frame "${f.id}" is at line ${f.line}, which is not a pseudocode line`;
+  }
+  const was = prev?.frames ?? [];
+  let same = 0;
+  while (same < was.length && same < v.frames.length && was[same].id === v.frames[same].id) same++;
+  if (was.length - same > 1) return `${was.length - same} calls returned in one step`;
+  if (v.frames.length - same > 1) return `${v.frames.length - same} calls were made in one step`;
+  // A call that keeps waiting keeps its line.
+  for (let k = 0; k < same - 1; k++) if (was[k].line !== v.frames[k].line) return `frame "${was[k].id}" moved while another call was running`;
+  const top = v.frames[v.frames.length - 1];
+  if (!top || top.line === s.line) return null;
+  // The only other line a step may stand on is the caller's, on the step that makes the call.
+  const caller = v.frames[v.frames.length - 2];
+  if (same < v.frames.length && (caller ? caller.line === s.line : prev === undefined)) return null;
+  return `the running call is at line ${top.line}, the step at line ${s.line}`;
+}
+
 /** How many columns a tree view needs: one per node, or one per leaf when it is drawn compact. */
 export function treeColumns(v: TreeView): number {
   if (v.nodes.some((nd) => nd.side !== undefined)) return v.nodes.length;
@@ -468,6 +515,7 @@ export function checkStep(trace: Trace, i: number): string | null {
     else if (v.kind === "bars") why = checkBars(v, f as BarsView);
     else if (v.kind === "grid") why = checkGrid(v, f as GridView);
     else if (v.kind === "list") why = checkList(v, f as ListView);
+    else if (v.kind === "calls") why = checkCalls(v, trace.steps[i - 1]?.views[k] as CallsView | undefined, s, trace.pseudocode.length);
     else why = "unknown kind of view";
     if (why) return `${(v as View).kind} "${(v as View).id}": ${why}`;
   }
@@ -521,6 +569,11 @@ export function mapOf(step: Step, id: string): MapView | undefined {
 /** The step's list view with this id, or its first list view. */
 export function listOf(step: Step, id?: string): ListView | undefined {
   return step.views.find((v): v is ListView => v.kind === "list" && (id === undefined || v.id === id));
+}
+
+/** The step's calls view, if it has one. */
+export function callsOf(step: Step): CallsView | undefined {
+  return step.views.find((v): v is CallsView => v.kind === "calls");
 }
 
 /** Where a pointer of the first array view stands. */

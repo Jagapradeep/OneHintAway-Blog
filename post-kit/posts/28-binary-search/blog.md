@@ -44,6 +44,29 @@ The code computes the middle as `low + (high - low) / 2`. It is the same index a
 | Extra space | O(1) | Three numbers |
 | One-by-one scan | O(n) | The slow way it replaces |
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+Each turn of the loop does a fixed amount of work: work out the middle, at most two compares, one move. So the question is how many turns there are. Every check that doesn't find the target throws away the middle and at least half of what is left:
+
+| Check | Values left before it |
+| --- | --- |
+| 1 | 6 |
+| 2 | 3 |
+| 3 | 1 |
+
+In general n shrinks to n/2, n/4, n/8 and so on down to 1. The number of times you can halve n before reaching 1 is log₂ n, so the most checks you ever need is log₂ n rounded down, plus 1:
+
+| n | Most checks |
+| --- | --- |
+| 6 | 3 |
+| 1,000 | 10 |
+| 1,000,000 | 20 |
+| 1,000,000,000 | 30 |
+
+That is **O(log n)**. The worst case is a target that isn't there, or one that is found on the last check. The best case is a target in the first middle: one check.
+
+### Space
+
+Only `low`, `high` and `middle` are kept, however long the array is: **O(1)**. A recursive version would use O(log n), because each halving is one more call waiting on the call stack.

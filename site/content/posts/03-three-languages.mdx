@@ -316,6 +316,18 @@ console.log(q[head]);              // 7
 
 Every operation in the tables above is O(1), on average for the hash map and hash set, and amortised for appending to an array. The JavaScript queue is O(1) per step only with the head index; `shift()` is O(n).
 
-## How it was tested
+## How the complexity is calculated
 
-All four programs were compiled and run, and each printed the same twelve values: 7, 2, 3, false, true, false, 5, 5, 3, 4, 4, 7, matching the comments in the pseudocode (Python writes `False` and `True` with capitals).
+### Time
+
+Each line of the dictionary is one basic operation, so count the places it touches:
+
+- **Read an array item, or ask its length:** one address sum, or one stored number. **O(1)**.
+- **Append:** usually one write into a free box. When the array is full it is copied into a bigger one, which costs n, but that happens rarely. With doubling, appending 1,000,000 items copies 1 + 2 + 4 + … + 524,288 = 1,048,575 items in all, about one per append. That average is what **O(1) amortised** means.
+- **Hash map and hash set:** the key's hash leads straight to its shelf, **O(1)** on average.
+- **Stack:** push, pop and top only touch the top. **O(1)**.
+- **Queue:** add at the back and remove at the front. **O(1)**, as long as removing only moves the front. JavaScript's `shift()` slides every item one place left, so it costs O(n); that is why the code keeps a head index.
+
+### Space
+
+Each structure holds one entry per item stored, so n items take **O(n)**. A growing array may keep some spare boxes, at most about as many as its items when it doubles, which is still O(n).

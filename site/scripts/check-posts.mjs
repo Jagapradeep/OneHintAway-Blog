@@ -1,5 +1,5 @@
 // Checks every post against the blog content contract shared by the dsa-post and
-// onehintaway-blog skills (contract v1.1). Runs before every build (npm "prebuild"),
+// onehintaway-blog skills (contract v1.5). Runs before every build (npm "prebuild"),
 // so a post that drifts from the contract fails loudly instead of rendering wrong.
 //
 //   node scripts/check-posts.mjs            check all posts
@@ -146,6 +146,22 @@ for (const file of files) {
       });
     }
     if (!/^```\s*$/m.test(body)) warn.push(`no pseudocode block (an unlabelled \`\`\` fence)`);
+
+    // How the costs are worked out: "### Time", then "### Space", each arriving at an O(...).
+    const how = headings.findIndex((h) => h.text === "How the complexity is calculated");
+    if (how < 0) err(`"## How the complexity is calculated" is missing (after "## Complexity")`);
+    else {
+      if (headings[how - 1]?.text !== "Complexity") err(`"## How the complexity is calculated" must come right after "## Complexity"`);
+      const part = lines.slice(headings[how].line + 1, headings[how + 1]?.line ?? lines.length);
+      const time = part.findIndex((l) => l.trim() === "### Time");
+      const space = part.findIndex((l) => l.trim() === "### Space");
+      if (time < 0 || space < time) err(`"## How the complexity is calculated" must hold "### Time" and then "### Space"`);
+      else {
+        if (!/O\(/.test(part.slice(time, space).join(" "))) err(`"### Time" must arrive at an O(...)`);
+        if (!/O\(/.test(part.slice(space).join(" "))) err(`"### Space" must arrive at an O(...)`);
+      }
+    }
+    if (headings.some((h) => h.text === "How it was tested")) err(`"## How it was tested" was replaced by "## How the complexity is calculated" (contract v1.5)`);
   }
   if (headings.some((h) => /^practice\b/i.test(h.text))) {
     warn.push(`"## Practice" section found; practice links belong in frontmatter (the page renders them)`);

@@ -46,6 +46,17 @@ Quick check: with queens at row 0 column 0 and row 1 column 2, the safe columns 
 | Extra space | O(n) | `queens` and the call stack, besides the boards returned |
 | Try every board | O(C(n², n) · n²) | The slow way it replaces |
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+Row 0 has n columns to try. A queen there takes away at least its own column, so row 1 has at most n − 1 safe columns, row 2 at most n − 2, and so on. So there are at most n × (n − 1) × … × 1 = n! full boards to reach, and a `safe` test against the rows above costs at most n steps. That gives the usual upper limit, **O(n · n!)**. It is a rough one: it doesn't count every dead end, and it ignores the diagonals.
+
+The diagonals cut far more than the dead ends add. For n = 4 the search places only 16 queens, with 60 `safe` tests and 17 calls of `place`, while there are 4! = 24 orders of columns, and C(16, 4) = 1,820 ways to put 4 queens on the board without any rule.
+
+### Space
+
+- **`queens`:** one column per row, n numbers.
+- **Call stack:** one waiting call per row and one for the finished board, n + 1 (5 for n = 4), plus a `safe` call on top.
+
+Together **O(n)**. The boards returned are the answer, so they are counted separately.

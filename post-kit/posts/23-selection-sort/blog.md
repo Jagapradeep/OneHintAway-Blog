@@ -40,6 +40,23 @@ Quick check: selection sort on 4 3 2 1 makes **{{swaps([4, 3, 2, 1])}} swaps**. 
 
 Compared with insertion sort ([post 22](/posts/insertion-sort/)), selection sort does not get faster on almost-sorted input, but it moves values far fewer times.
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+Each pass looks at the whole unsorted part to find its smallest value, and the unsorted part is one shorter each time:
+
+| Pass | Compares on 5 values |
+| --- | --- |
+| 1 | 4 |
+| 2 | 3 |
+| 3 | 2 |
+| 4 | 1 |
+
+That is 10 compares, and (n − 1) + (n − 2) + … + 1 = n(n − 1)/2 in general. Drop the half and the smaller part: **O(n²)**. A sorted row costs exactly the same, because the loop can't know the smallest value is already in front until it has looked at all of them.
+
+There is at most one swap per pass, so at most n − 1 swaps (3 on the example): **O(n)**. That is the one thing it does better than insertion and bubble sort.
+
+### Space
+
+`smallest`, `i` and `j`, and the swaps happen inside the array: **O(1)**.

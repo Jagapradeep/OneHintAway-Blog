@@ -52,15 +52,9 @@ export default function remarkCodeTabs() {
     }
 
     // Drop the "## Practice" list (the template renders it from frontmatter with links).
-    // Any other text there, like "Verified: ...", is kept under "How it was tested".
     const p = nodes.findIndex((n) => n.type === "heading" && n.depth === 2 && /^practice\b/i.test(textOf(n)));
     if (p >= 0) {
-      const end = sectionEnd(nodes, p);
-      const rest = nodes.slice(p + 1, end).filter((n) => n.type !== "list");
-      const replacement = rest.length
-        ? [{ type: "heading", depth: 2, children: [{ type: "text", value: "How it was tested" }] }, ...rest]
-        : [];
-      nodes.splice(p, end - p, ...replacement);
+      nodes.splice(p, sectionEnd(nodes, p) - p);
     }
 
     const out = [];

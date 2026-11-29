@@ -41,6 +41,23 @@ The merge, as on the slides. `mergeSort` itself returns arrays of one value as t
 
 The O(n²) sorts from [post 22](/posts/insertion-sort/), [post 23](/posts/selection-sort/) and [post 24](/posts/bubble-sort/) do about 1.25 billion steps on 50,000 values; merge sort does under a million.
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+Draw it as levels. Halving n values until single values are left takes about log₂ n levels. On each level the merges together handle every value at most once, so a level costs at most n steps. Multiply: **levels × work per level = log₂ n × n**.
+
+| Merges of 5 2 4 6 1 3 | Values handled |
+| --- | --- |
+| 2 with 4, and 1 with 3 | 2 + 2 |
+| 5 with 2 4, and 6 with 1 3 | 3 + 3 |
+| 2 4 5 with 1 3 6 | 6 |
+
+That is 16 values handled over 3 levels, within 3 × 6 = 18, using 11 compares. In general **O(n log n)**, and for 50,000 values about 780,000 steps. The splitting never depends on the values, so a sorted or reversed row costs the same order.
+
+### Space
+
+- **Merged lists:** the last merge builds a list of all n values: **O(n)**. Smaller lists from finished merges can be thrown away.
+- **Call stack:** one call per level, about log₂ n (4 calls deep for 6 values).
+
+n is the bigger part, so the extra space is **O(n)**.

@@ -166,6 +166,22 @@ function reverse(nums, left, right) {
 - **Time:** O(n). The pivot scan, the partner scan and the reverse each walk the array at most once.
 - **Space:** O(1). Only swaps inside the array.
 
-## How it was tested
+## How the complexity is calculated
 
-All four versions were compared against a brute force (list every distinct order with `itertools.permutations`, sort, take the next one, wrapping at the end) on 1,515 cases: edge cases (single element, two elements, all equal, sorted, reversed, duplicates) plus 1,500 random arrays of length 1 to 7. All four agreed with the brute force on every case, and with each other on 50 random arrays of length 100 (LeetCode's maximum). Re-run on 31 October 2026 on 3,006 more cases (3,000 random arrays of length 1 to 7 with repeats, plus the example, `[3, 2, 1]`, `[1, 2, 3]`, `[1, 1, 5]`, `[1]` and `[1, 5, 1]`): all four matched the brute force on every one.
+### Time
+
+Three walks, one after the other, so add them:
+
+| Walk | On 1 3 5 4 2 | At most |
+| --- | --- | --- |
+| Find the pivot, from the right | 3 compares | n − 1 |
+| Find its partner, from the right | 2 looks | n − 1 |
+| Reverse the tail | 1 swap | n/2 swaps |
+
+Each walk passes over the array at most once and never restarts, so the total is below 2.5n small steps: **O(n)**. The slowest pivot walk is a falling row such as 5 4 3 2 1: 4 compares, no pivot, then the whole row is reversed with 2 swaps.
+
+Listing every order and taking the next one would mean n! orders.
+
+### Space
+
+Two indexes, `i` and `j`, and swaps inside the array: **O(1)**.

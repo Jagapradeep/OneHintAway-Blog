@@ -14,10 +14,10 @@ const SECTIONS = ["Start here", "Foundations", "Arrays and hashing", "Maths", "R
   "2D arrays and strings", "Backtracking", "Linked list", "Bit manipulation", "Greedy", "Stack and queue", "Trees",
   "Heaps", "Graphs", "Dynamic programming", "Tries and strings", "Advanced (optional)"];
 const PATTERNS = ["Roadmap", "Foundations", "Hashing", "Two pointers", "Sliding window", "Prefix sum", "Kadane's algorithm",
-  "Three-way partition", "Moore's voting", "Cyclic sort", "Merge intervals", "Next permutation", "Number theory", "Recursion", "Sorting", "Binary search"];
+  "Three-way partition", "Moore's voting", "Cyclic sort", "Merge intervals", "Next permutation", "Number theory", "Recursion", "Sorting", "Binary search", "Matrix", "Strings", "Backtracking", "Linked list"];
 const FIELDS = ["number", "title", "slug", "pattern", "section", "summary", "worked", "practice", "slides", "video", "visualizer", "tags", "published"];
 const LANGS = [["Java", "java"], ["Python", "python"], ["C++", "cpp"], ["JavaScript", "javascript"]];
-const HEAD_ORDER = ["The idea", "The walk", "Pseudocode", "Java", "Python", "C++", "JavaScript", "Complexity", "How it was tested"];
+const HEAD_ORDER = ["The idea", "The walk", "Pseudocode", "Java", "Python", "C++", "JavaScript", "Complexity", "How the complexity is calculated"];
 const MAX_FILE = 25 * 1024 * 1024;
 const NAME_RE = /^(LeetCode \d+ \S.*|GeeksforGeeks \S.*)$/;
 
@@ -165,8 +165,16 @@ if (ps) {
   const trapLine = lines.findIndex((l, i) => i > (pf?.end ?? ps.from) && i < ps.to && /^\*\*The trap:\*\* \S/.test(l));
   if (trapLine < 0) err(`"**The trap:** …" must follow the pseudocode block, inside "## Pseudocode"`);
 }
-const tested = sectionOf("How it was tested");
-if (tested && !/\d/.test(lines.slice(tested.from + 1, tested.to).join(" "))) err(`"## How it was tested" must say what was run and on how many inputs (no numbers found)`);
+const how = sectionOf("How the complexity is calculated");
+if (how) {
+  // "### Time", then "### Space", each ending in an O(...).
+  const part = lines.slice(how.from + 1, how.to);
+  const at = ["Time", "Space"].map((n) => part.findIndex((l) => l.trim() === `### ${n}`));
+  if (at[0] < 0 || at[1] < at[0]) err(`"## How the complexity is calculated" must hold "### Time" and then "### Space"`);
+  else [["Time", at[0], at[1]], ["Space", at[1], part.length]].forEach(([n, a, b]) => {
+    if (!/O\(/.test(part.slice(a + 1, b).join(" "))) err(`"### ${n}" must arrive at an O(...)`);
+  });
+}
 const cx = sectionOf("Complexity");
 if (cx && !/O\(/.test(lines.slice(cx.from + 1, cx.to).join(" "))) err(`"## Complexity" must state time and space in O(...)`);
 

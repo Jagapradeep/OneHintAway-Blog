@@ -42,6 +42,17 @@ The code assumes lowercase letters a to z, as LeetCode 242 does. For other chara
 | Palindrome check | O(n) time, O(1) space | Each pair is compared once |
 | Sort both words | O(n log n) | The slower way to compare letters |
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+**Anagram:** add up the three loops, one after the other. One step per letter of the first word, one per letter of the second, and one per box: 5 + 5 + 26 = 36 for stone and notes. For words of n letters that is 2n + 26. The 26 is fixed and the 2 is dropped: **O(n)**. A word that differs only in its last letter still costs the full count.
+
+**Palindrome:** the two pointers start n − 1 apart and each turn brings them two places closer, so there are at most n/2 turns, 3 for racecar. Half of n is still **O(n)**. A word whose first and last letters differ stops after one compare.
+
+Sorting both words and comparing them costs **O(n log n)**, the slower way for the first problem.
+
+### Space
+
+- **Anagram:** 26 counts, for 5 letters or 50,000: **O(1)**, because the alphabet doesn't grow with the word. For any Unicode text use a map instead, and the space becomes O(k) for k different characters.
+- **Palindrome:** two indexes: **O(1)**.

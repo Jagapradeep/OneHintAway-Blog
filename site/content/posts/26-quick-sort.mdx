@@ -264,6 +264,16 @@ function quickSelect(nums, k) {
 
 The worst case comes from bad pivots, such as sorted input with the last value as pivot. Swapping a random value to the end before each partition makes that very unlikely. Many equal values are a second weak spot for this partition; the three-way split from post 13 handles them.
 
-## How it was tested
+## How the complexity is calculated
 
-Quick sort and quickselect was run in Java, Python, C++ and JavaScript on 1,211 inputs: hand-picked cases (one value, two values, all equal, sorted, reversed, values at the 32-bit limits, repeated values, and 5 2 4 1 3 with k = 3 and k = 4), one array of 1,000 random values with a random k, and random arrays of up to 12 values with a random k. Every output matched Python's built-in sort (the sorted array, and its value at index k − 1). Every swap in the walk-through, the quick-check slot and both trap results come from running the code.
+### Time
+
+One partition compares every value in its range with the pivot, so it costs as many steps as the range is long. The question is how the ranges shrink.
+
+**Quick sort:** if pivots land near the middle, the ranges halve. There are about log₂ n levels, and each level partitions at most n values in total: **O(n log n)**. If every pivot is the smallest or largest value, only the pivot leaves: (n − 1) + (n − 2) + … + 1 = n(n − 1)/2, **O(n²)**. The example 5 2 4 1 3 takes 6 compares (4 + 1 + 1), and the sorted row 1 2 3 4 5 takes 10 (4 + 3 + 2 + 1).
+
+**Quickselect:** it keeps only one side. With good pivots that is n + n/2 + n/4 + … steps, which never passes 2n: **O(n)** on average. The example needs 4 + 1 = 5 compares. Bad pivots give O(n²) here too.
+
+### Space
+
+Partitioning swaps inside the array, so only the call stack counts. It is as deep as the number of levels: **O(log n)** with good pivots (3 calls for the example, counting the empty ranges), and **O(n)** with bad ones (5 for the sorted row). `quickSelect` is a loop, so it uses O(1).

@@ -46,6 +46,20 @@ Quick check: insertion sort on 4 3 2 1 makes **6 shifts**. The 3 makes 1, the 2 
 | Sorted input | O(n) | n − 1 compares, no shifts |
 | Extra space | O(1) | It sorts inside the array |
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+Count the shifts, because the inner loop does nothing else. Card i can be shifted past at most i cards, so the worst case is 1 + 2 + … + (n − 1) = n(n − 1)/2 shifts: 10 for a reversed row of 5, and 1,249,975,000 for 50,000 values. Drop the half and the smaller part: **O(n²)**.
+
+| Row | Shifts | Compares |
+| --- | --- | --- |
+| 1 2 3 4 5 (sorted) | 0 | 4 |
+| 5 2 4 1 3 (example) | 7 | 9 |
+| 5 4 3 2 1 (reversed) | 10 | 10 |
+
+In a sorted row every card is compared once with its left neighbour and stays: n − 1 compares, **O(n)**. In between, the number of shifts is exactly the number of pairs that are out of order, which is why almost-sorted rows are quick. A random row has about half of the pairs out of order, n(n − 1)/4 shifts, so it is O(n²) as well.
+
+### Space
+
+`card`, `i` and `j`; the values move inside the array: **O(1)**.

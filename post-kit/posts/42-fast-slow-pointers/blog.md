@@ -47,6 +47,17 @@ LeetCode provides the `ListNode` class; the C++ block shows its definition so th
 | Extra space | O(1) | Two pointers |
 | Set of seen nodes | O(n) space | The simpler way it replaces |
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+Count the rounds; each one is three moves and at most three checks.
+
+- **No loop:** `fast` passes two nodes per round, so it runs out after about n/2 rounds. With 1 to 6 that is 3 rounds, and `slow` is on the middle. Half of n is **O(n)**.
+- **A loop:** `slow` reaches the loop after at most n rounds. From then on both are inside it, and the gap from `fast` forward to `slow` shrinks by exactly 1 each round, because `fast` takes 2 steps while `slow` takes 1. So it can't jump over: it meets `slow` before `slow` has gone once round. On the example, 4 rounds in all.
+
+Both parts together are at most n rounds: **O(n)**.
+
+### Space
+
+Two pointers: **O(1)**. The simpler way keeps every node it has seen in a hash set and stops at the first repeat. It takes the same O(n) time, but **O(n)** space for the set.

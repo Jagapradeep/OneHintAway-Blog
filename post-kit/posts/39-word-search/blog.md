@@ -45,6 +45,16 @@ Quick check: TRAC can be spelled too (**{{tf(exist(GRID, 'TRAC'))}}**): T at row
 | Call depth | O(L) | One call per letter |
 | Extra space | O(1) | The `#` mark replaces a separate grid of seen tiles |
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+Count the paths the search can try. It starts from each of the m · n tiles. From a tile on the path it looks at 4 neighbours, but one of them is the tile it came from, marked `#`, so at most 3 can go on. A word of L letters lets it choose a direction L − 1 times:
+
+**starting tiles × choices = m · n × 4 · 3 · 3 · …**, which is at most a fixed multiple of m · n · 3ᴸ: **O(m · n · 3ᴸ)**.
+
+That is the worst case, a grid full of the same letter. A wrong letter ends a path at once, so real grids are far cheaper: CAT in the 2 × 3 grid makes only 7 calls.
+
+### Space
+
+Each matched letter is one more call waiting, so the call stack is at most L deep (3 for CAT): **O(L)**. The `#` marks are written into the grid itself and taken back, so no second grid is needed: O(1) besides the stack. A separate grid of seen tiles would cost O(m · n).

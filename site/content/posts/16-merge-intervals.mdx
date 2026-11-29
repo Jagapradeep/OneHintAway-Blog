@@ -146,6 +146,17 @@ function merge(intervals) {
 - **Time:** O(n log n) for the sort; the sweep after it is one pass, O(n).
 - **Extra space:** O(n) for the merged list (plus whatever the language's sort uses).
 
-## How it was tested
+## How the complexity is calculated
 
-All four programs were compiled and run on 3,014 cases (the slide examples, edge cases such as one interval, identical intervals, touching intervals like [1, 4] and [4, 5], nested intervals, sorted and reversed input, values up to 10,000, plus 3,000 random cases) and every output matched an independent brute force that repeatedly joins any two overlapping intervals until none overlap. Re-run on 31 October 2026 on 3,004 more cases (3,000 random lists of 1 to 8 intervals with values up to 25, plus the example, the quick check, `[[1, 4], [4, 5]]` and `[[1, 1]]`): all four matched on every one.
+### Time
+
+Two parts, one after the other, so add them:
+
+- **Sort by start:** a comparison sort takes about n log₂ n compares.
+- **Sweep:** one turn per booking after the first, 4 turns for 5 bookings, n − 1 in general. Each turn compares two numbers, then either lengthens the last block or adds one.
+
+For 1,000,000 bookings the sort is about 20 million compares and the sweep 1 million turns. The bigger part decides, so n log n + n becomes **O(n log n)**. If the bookings already arrive sorted, the sweep alone is O(n).
+
+### Space
+
+`merged` holds at most n blocks, when nothing overlaps: **O(n)**. In the example it ends with 3. The sort may also need room of its own, and how much depends on the language's sort.

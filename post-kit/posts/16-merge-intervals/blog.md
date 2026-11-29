@@ -27,6 +27,17 @@ Bookings `[[5, 8], [1, 3], [8, 9], [6, 7], [2, 4]]`, sorted by start: `{{fmt(SOR
 | Compare every pair | O(n²) | O(n) |
 | Sort, then one pass | O(n log n) | O(n) |
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+Two parts, one after the other, so add them:
+
+- **Sort by start:** a comparison sort takes about n log₂ n compares.
+- **Sweep:** one turn per booking after the first, 4 turns for 5 bookings, n − 1 in general. Each turn compares two numbers, then either lengthens the last block or adds one.
+
+For 1,000,000 bookings the sort is about 20 million compares and the sweep 1 million turns. The bigger part decides, so n log n + n becomes **O(n log n)**. If the bookings already arrive sorted, the sweep alone is O(n).
+
+### Space
+
+`merged` holds at most n blocks, when nothing overlaps: **O(n)**. In the example it ends with 3. The sort may also need room of its own, and how much depends on the language's sort.

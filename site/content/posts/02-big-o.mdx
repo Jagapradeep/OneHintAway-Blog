@@ -329,6 +329,23 @@ function containsDuplicate(nums) {
 | `containsDuplicateBrute` | O(n²) | O(1) |
 | `containsDuplicate` | O(n) on average | O(n) |
 
-## How it was tested
+## How the complexity is calculated
 
-All four languages produce the measured step counts in the table above. Every function was then run in all four languages on 3,007 inputs (3,000 random arrays of length 0 to 12, the 10-, 100- and 1,000-item arrays, an empty array and a 2,000-item array) and checked against the expected counts; the two Contains Duplicate versions were checked against each other and against a set-size test. All four languages agreed on every input.
+### Time
+
+Count how often the innermost line runs, as a formula in n, then keep the biggest part and drop the number in front of it.
+
+| Function | The inner line runs | For n = 1,000 | Becomes |
+| --- | --- | --- | --- |
+| `onePass` | once per item: n | 1,000 | O(n) |
+| `twoPasses` | n, then n again: 2n | 2,000 | O(n) |
+| `everyPair` | n times for each of n items: n · n | 1,000,000 | O(n²) |
+| `halvings` | until n reaches 1 | 9 | O(log n) |
+
+- **`halvings`:** 1,000 → 500 → 250 → 125 → 62 → 31 → 15 → 7 → 3 → 1 is 9 halvings. Doubling n adds only one more, which is what log₂ n means.
+- **`containsDuplicateBrute`:** it compares each item with the ones after it, (n − 1) + (n − 2) + … + 1 = n(n − 1)/2 pairs, 499,500 for 1,000 items with no duplicate. Drop the half and the smaller part: **O(n²)**.
+- **`containsDuplicate`:** one hash set check and at most one add per item, each O(1) on average: **O(n)**.
+
+### Space
+
+Count what is kept besides the input. A counter such as `steps` is one number however long the input is: **O(1)**. The hash set in `containsDuplicate` may hold every item when there is no duplicate: **O(n)**.

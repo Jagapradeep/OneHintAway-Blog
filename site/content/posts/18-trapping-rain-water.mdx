@@ -162,9 +162,16 @@ function trap(height) {
 - Space: O(1). Five numbers (`left`, `right`, `leftMax`, `rightMax`, `water`) plus `bar`; no extra arrays.
 - Overflow: with LeetCode's limits (n ≤ 2 × 10⁴, height ≤ 10⁵) the total is below 2 × 10⁹, so a 32-bit int is enough.
 
-## How it was tested
+## How the complexity is calculated
 
-All four versions were run from the code blocks in this file against a brute-force checker
-(for each bar, scan left and right for the tallest wall) on 2,016 inputs: 2,000 random arrays of length 0 to 12,
-plus 15 edge cases (empty, one bar, two bars, all equal, sorted, reversed, all zero, maximum heights) and one
-array of 20,000 bars with heights up to 100,000. All agreed. Re-run on 31 October 2026 on 3,005 more inputs (3,000 random arrays of length 0 to 12, plus the example, the quick check, the empty array, one bar and LeetCode's first example): all four matched the brute force on every one.
+### Time
+
+`left` and `right` start n − 1 places apart, 5 in the example. Every turn settles one bar and moves one walker one place inward, so the loop runs exactly n − 1 turns, whatever the heights are.
+
+Each turn does one compare, one `max`, and one update of `water`: fixed work. n − 1 turns of it is **O(n)**.
+
+The direct way scans left and right for the tallest walls around each bar. That is about n looks for each of n bars, 6 × 6 = 36 here: **O(n²)**.
+
+### Space
+
+`left`, `right`, `leftMax`, `rightMax`, `water` and `bar` are six numbers, and no extra array: **O(1)**. The version that stores the tallest wall to the left and right of every bar needs two arrays, O(n).

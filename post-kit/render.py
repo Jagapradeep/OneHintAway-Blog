@@ -199,12 +199,12 @@ def one(folder, a, published):
     (out / "project" / "canvas.json").write_text(json.dumps(canvas, indent=1, ensure_ascii=False))
     (out / "summary.txt").write_text(P.summary(post, seq, vdur, warns))
     if a.export:
-        return export(folder, post, ns, seq, slides, vs, out, tested, published)
+        return export(folder, post, ns, seq, slides, vs, out, published)
     print(f"OK {len(slides)} slides, video {vdur:.1f}s -> {out}")
     return True
 
 
-def export(folder, post, ns, seq, slides, vs, out, tested, published):
+def export(folder, post, ns, seq, slides, vs, out, published):
     from kit import blog as B
     import shutil
     name = f"{post['number']:02d}-{post['slug']}"
@@ -217,14 +217,14 @@ def export(folder, post, ns, seq, slides, vs, out, tested, published):
         shutil.copyfile(src, pk / src.name)
     # blog page: protect the kit's markers, compute {{ }} from ref.py, then fill the markers
     body = (folder / "blog.md").read_text()
-    marks = {k: f"@@{k}@@" for k in ("PSEUDOCODE", "CODE", "TESTED")}
+    marks = {k: f"@@{k}@@" for k in ("PSEUDOCODE", "CODE")}
     for k, m in marks.items():
         body = body.replace("{{" + k + "}}", m)
     errs = []
     body = P._subst(body, ns, errs)
     for k, m in marks.items():
         body = body.replace(m, "{{" + k + "}}")
-    mdx = B.mdx(post, ns, seq, folder, tested, published, len(slides), vs["n"] if vs else None, body)
+    mdx = B.mdx(post, ns, seq, folder, published, len(slides), vs["n"] if vs else None, body)
     (pk / f"{name}.mdx").write_text(mdx)
     cap, cerr = B.caption(post)
     (pk / "caption.txt").write_text(cap)

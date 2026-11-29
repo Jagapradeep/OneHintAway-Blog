@@ -48,6 +48,16 @@ LeetCode provides the `ListNode` class; the C++ block shows its definition so th
 | Extra space | O(1) | Three pointers |
 | Copy into a stack | O(n) space | The easier way it replaces |
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+One turn of the loop per node, and each turn does four assignments: save the rest, turn the arrow, move `prev`, move `curr`. For 5 nodes that is 5 turns and 20 assignments, for n nodes n turns and 4n. Drop the 4: **O(n)**.
+
+It can't be less, because every one of the arrows has to be turned. And no node is visited twice: `curr` only moves to `rest`, which was saved before the arrow changed.
+
+### Space
+
+Three pointers, `prev`, `curr` and `rest`, for 5 nodes or 5 million: **O(1)**. No node is created; only arrows change.
+
+Two other ways use more. Copying the values into a stack and reading them back takes **O(n)** space. A recursive version takes O(n) as well, because one call waits for each node until the end of the list is reached.

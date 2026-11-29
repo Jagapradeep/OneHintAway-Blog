@@ -164,6 +164,26 @@ function subsets(nums) {
 | Call depth | O(n) | One call per value decided |
 | Output | O(n · 2ⁿ) | The subsets themselves |
 
-## How it was tested
+## How the complexity is calculated
 
-Pick or skip was run in Java, Python, C++ and JavaScript on 1,308 inputs: hand-picked inputs (1 2 3, one value, two values, negatives, ten values) and random sets of up to 8 distinct values from −10 to 10. Every output matched a brute force that reads each subset off the bits of a counter, highest bit first, so the order matches pick-before-skip. The pick and skip steps in the walk-through, the quick-check answer and the trap result come from running the code.
+### Time
+
+Every value is decided two ways, so each level of the tree has twice as many calls as the one above. For 1 2 3:
+
+| Values decided | Calls |
+| --- | --- |
+| 0 | 1 |
+| 1 | 2 |
+| 2 | 4 |
+| 3 | 8 |
+
+That is 1 + 2 + 4 + 8 = 15 calls, and 2ⁿ⁺¹ − 1 for n values. Without the copying, each call does a fixed amount of work: one compare, one add, one remove.
+
+The 2ⁿ calls on the last level also copy `picked`, which holds up to n values. So the copying costs at most n for each of 2ⁿ subsets, more than everything else together: **O(n · 2ⁿ)**. Every input of n values costs the same, because nothing is cut short. Ten values already make 1,024 subsets, and 20 make 1,048,576.
+
+### Space
+
+- **Call stack:** only the calls on the current path wait at the same time, one per level. For 1 2 3 that is at most 4 calls, and n + 1 in general.
+- **`picked`:** one shared list, at most n values.
+
+Together that is **O(n)** extra. The saved subsets are the answer itself, so they are counted separately: 2ⁿ lists of up to n values, O(n · 2ⁿ).

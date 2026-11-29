@@ -3,11 +3,13 @@
 // The step player. It knows nothing about any algorithm: it draws whatever
 // steps a pattern in visualizer/patterns produces (schema in visualizer/schema.ts).
 // Motion is CSS transforms only, driven by the difference between two steps.
-// Layout is a fixed workbench: input on top, picture and controls on the left,
-// pseudocode on the right scrolling inside its own box, so one screen holds it all.
+// Layout: input on top, the canvas (picture and call stack) with its caption, the
+// pseudocode beside it scrolling inside its own box, and a transport bar at the bottom,
+// so one screen holds it all. Phones stack the same parts; CSS decides by the width of
+// the box around the player (.vz-box in globals.css).
 import { lazy, use, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { loadPattern } from "@/visualizer/loaders.ts";
-import { checkLimits, stackOf, traceOf, treeColumns, type Field, type Input, type MapEntry, type Pattern } from "@/visualizer/schema.ts";
+import { callsOf, checkLimits, stackOf, traceOf, treeColumns, type Field, type Input, type MapEntry, type Pattern } from "@/visualizer/schema.ts";
 import { ArrayView } from "./views/ArrayView.tsx";
 import { StackView } from "./views/StackView.tsx";
 import { vars } from "./views/vars.ts";
@@ -18,12 +20,13 @@ const MapView = lazy(() => import("./views/MoreViews.tsx").then((m) => ({ defaul
 const BarsView = lazy(() => import("./views/MoreViews.tsx").then((m) => ({ default: m.BarsView })));
 const GridView = lazy(() => import("./views/MoreViews.tsx").then((m) => ({ default: m.GridView })));
 const ListView = lazy(() => import("./views/ListView.tsx"));
+const CallsView = lazy(() => import("./views/CallsView.tsx"));
 
 const SPEEDS = [0.5, 1, 2];
 const STEP_MS = 1600;
 const LINE_PX = 22; // one pseudocode line (see .vz-code pre.shiki)
-const PHONE = "(max-width: 759px)"; // the stacked layout (see .vz in globals.css)
-const CODE_MIN = 110; // about five lines: the pseudocode box never gets smaller than this
+const PHONE_PX = 720; // a narrower box gets the phone layout (see .vz in globals.css)
+const CODE_MIN = 104; // four lines: the pseudocode box never gets smaller than this
 
 type Texts = Record<string, string>;
 type Problem = { field?: string; msg: string };
@@ -31,6 +34,25 @@ type Props = { patternId: string; codeHtml: string; locked?: boolean };
 
 const textsOf = (input: Input): Texts =>
   Object.fromEntries(Object.entries(input).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : String(v)]));
+
+/** What a box accepts, in words. */
+function limitsOf(f: Field): string {
+  const lo = f.minLen ?? 0;
+  const many = lo === f.maxLen ? `${lo}` : `${lo} to ${f.maxLen}`;
+  if (f.kind === "text") return `${many} letters`;
+  return f.kind === "ints" ? `${many} numbers, each ${f.min} to ${f.max}` : `${f.min} to ${f.max}`;
+}
+
+/** The - and + beside a whole number (phones only, by CSS). */
+function StepButton({ f, by, texts, set }: { f: Field; by: 1 | -1; texts: Texts; set: (t: Texts) => void }) {
+  const now = Number(texts[f.name]);
+  const next = Number.isInteger(now) ? Math.max(f.min, Math.min(f.max, now + by)) : f.min;
+  return (
+    <button type="button" className="vz-step" onClick={() => set({ ...texts, [f.name]: String(next) })} disabled={next === now} aria-label={`${f.label}: ${by > 0 ? "one more" : "one less"}`}>
+      {by > 0 ? "+" : "−"}
+    </button>
+  );
+}
 
 function parseField(f: Field, text: string): number | number[] | string | Problem {
   if (f.kind === "text") return text.trim();
@@ -69,7 +91,9 @@ function Workbench({ p, codeHtml, locked }: Props & { p: Pattern }) {
   const uid = useId();
   const codeRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+  const editRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
   const [texts, setTexts] = useState<Texts>(() => textsOf(p.example));
   const [input, setInput] = useState<Input>(p.example);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -91,16 +115,25 @@ function Workbench({ p, codeHtml, locked }: Props & { p: Pattern }) {
   const playing = wantPlay && pos.i < last;
   // What the stage needs room for is decided once per trace, so stepping never changes the layout.
   const shape = useMemo(() => {
+    const wide: Record<string, number> = {}; // the longest value of each variable, so its chip never changes size
     const seen: Record<string, string[]> = {}; // pointer ids per view, in the order they first appear
     const window: string[] = []; // array views that show a window on some step
     const maps: Record<string, MapEntry[]> = {}; // every entry a map view ever holds
     let n = 0; // the widest row of cells
     let deep = 0; // the tallest stack
+    let calls = 0; // the most calls open at once
+    let callLen = 1; // the longest short name of a call
+    let callFull = 1; // and the longest full one
     for (const s of trace.steps) {
+      for (const v of s.vars ?? []) wide[v.name] = Math.max(wide[v.name] ?? 1, String(v.value).length);
       for (const v of s.views) {
         if (v.kind === "map") {
           const all = (maps[v.id] ??= []);
           for (const e of v.entries) if (!all.some((x) => x.id === e.id)) all.push(e);
+        } else if (v.kind === "calls") {
+          calls = Math.max(calls, v.frames.length);
+          callLen = Math.max(callLen, ...v.frames.map((f) => f.short.length));
+          callFull = Math.max(callFull, ...v.frames.map((f) => f.call.length));
         } else if (v.kind === "stack") deep = Math.max(deep, v.items.length);
         else if (v.kind === "grid") n = Math.max(n, ...v.rows.map((r) => r.length));
         else if (v.kind === "tree") n = Math.max(n, treeColumns(v));
@@ -120,7 +153,7 @@ function Workbench({ p, codeHtml, locked }: Props & { p: Pattern }) {
     // Pointers alternate below and above the cells and keep their side.
     const top: Record<string, string[]> = {};
     for (const id of Object.keys(seen)) top[id] = seen[id].filter((_, k) => k % 2 === 1);
-    return { top, seen, window, maps, n: Math.max(1, n || deep), vars: trace.steps[0].vars?.map((v) => v.name) ?? [] };
+    return { top, seen, wide, window, maps, calls, callLen, callFull, n: Math.max(1, n || deep), vars: trace.steps[0].vars?.map((v) => v.name) ?? [] };
   }, [trace]);
 
   useEffect(() => {
@@ -146,13 +179,18 @@ function Workbench({ p, codeHtml, locked }: Props & { p: Pattern }) {
     document.body.appendChild(probe);
     const fit = () => {
       const box = codeRef.current;
-      if (!window.matchMedia(PHONE).matches) return setCodeMax(null);
+      if (root.getBoundingClientRect().width >= PHONE_PX) return setCodeMax(null);
       if (!box || panel !== "code") return; // the box is hidden behind "Your input": keep its size
       const screenH = probe.getBoundingClientRect().height || window.innerHeight;
-      const header = document.querySelector(".site-header")?.getBoundingClientRect().height ?? 0;
-      const rest = root.getBoundingClientRect().height - box.getBoundingClientRect().height;
-      const room = screenH - header - 12 - rest;
-      const next = Math.round(Math.max(CODE_MIN, Math.min(room, screenH * 0.38)));
+      const header = document.querySelector<HTMLElement>(".site-header-wrap");
+      const stuck = header && getComputedStyle(header).position === "sticky" ? header.offsetHeight : 0;
+      const at = root.getBoundingClientRect();
+      const rest = at.height - box.getBoundingClientRect().height;
+      // On a pattern's own page: fit the screen the reader arrives on, below the title. When even
+      // the smallest box can't, and in posts, fit the whole screen once scrolled to.
+      const top = root.closest(".vz-one") ? at.top + window.scrollY : Infinity;
+      const room = screenH - rest - 8 - (screenH - rest - 8 - top >= CODE_MIN ? top : stuck);
+      const next = Math.round(Math.max(CODE_MIN, Math.min(room, screenH * 0.4)));
       setCodeMax((c) => (c !== null && Math.abs(c - next) <= 1 ? c : next));
     };
     fit();
@@ -172,10 +210,27 @@ function Workbench({ p, codeHtml, locked }: Props & { p: Pattern }) {
     };
   }, [trace, panel]);
 
+  // Phones: the form opens in place of the player. Bring its top on screen and put the cursor in
+  // the first box; on the way back show the player again and return to the Edit button.
+  useEffect(() => {
+    const open = panel === "input";
+    if (open === wasOpen.current) return;
+    wasOpen.current = open;
+    const box = rootRef.current?.closest(".vz-box");
+    if (!box) return;
+    const at = box.getBoundingClientRect();
+    if (at.top < 0 || at.bottom > window.innerHeight) {
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      box.scrollIntoView({ block: "start", behavior: calm || open ? "auto" : "smooth" });
+    }
+    if (open) formRef.current?.querySelector("input")?.focus({ preventScroll: true });
+    else editRef.current?.focus({ preventScroll: true });
+  }, [panel]);
+
   // Long pseudocode scrolls inside its box; keep the running line in the middle of it.
   useEffect(() => {
     const el = codeRef.current;
-    if (el && el.scrollHeight > el.clientHeight + 1) el.scrollTop = 12 + step.line * LINE_PX + LINE_PX / 2 - el.clientHeight / 2;
+    if (el && el.scrollHeight > el.clientHeight + 1) el.scrollTop = 8 + step.line * LINE_PX + LINE_PX / 2 - el.clientHeight / 2;
   }, [step.line]);
 
   const go = (to: number) => {
@@ -197,13 +252,12 @@ function Workbench({ p, codeHtml, locked }: Props & { p: Pattern }) {
     setWantPlay(false);
     setPos({ i: 0, prev: 0 });
     setRun((r) => r + 1);
-    // On a phone the form sits below the picture: bring the picture back, or the new input seems to do nothing.
     setPanel("code");
-    const stage = stageRef.current;
-    if (stage && (stage.getBoundingClientRect().top < 0 || stage.getBoundingClientRect().bottom > window.innerHeight)) {
-      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      stage.closest(".vz")?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
-    }
+  };
+  const closeForm = () => {
+    setTexts(textsOf(input)); // nothing was run: forget what was typed
+    setProblem(null);
+    setPanel("code");
   };
   const submit = () => {
     const r = parseInput(p, texts);
@@ -226,98 +280,152 @@ function Workbench({ p, codeHtml, locked }: Props & { p: Pattern }) {
   };
 
   const done = pos.i >= last;
+  const stack = callsOf(step);
 
   return (
-    <div
-      className="vz"
-      ref={rootRef}
-      role="group"
-      aria-label={`${p.title} visualizer`}
-      tabIndex={0}
-      onKeyDown={onKey}
-      data-panel={panel}
-      style={vars({ "--n": shape.n, "--vz-dur": `${Math.round(Math.min(520, 520 / speed))}ms` })}
-    >
-      <div className="vz-inputs" id={`${uid}-input`}>
-        {locked ? (
-          <p className="vz-lock">This is a preview on the post&apos;s example. Running your own input is part of the full version.</p>
-        ) : (
-          <form
-            className="vz-form"
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              submit();
-            }}
-          >
-            {p.fields.map((f) => (
-              <label key={f.name} className={`vz-field vz-field-${f.kind}`}>
-                <span>
-                  {f.label}
-                  <small>{f.kind === "text" ? ` ${f.minLen ?? 0} to ${f.maxLen} letters` : f.kind === "ints" ? ` ${f.minLen ?? 0} to ${f.maxLen} numbers, ${f.min} to ${f.max}` : ` ${f.min} to ${f.max}`}</small>
+    <div className="vz-box">
+      <div
+        className={stack ? "vz has-calls" : "vz"}
+        ref={rootRef}
+        role="group"
+        aria-label={`${p.title} visualizer`}
+        tabIndex={0}
+        onKeyDown={onKey}
+        data-panel={panel}
+        style={vars({ "--n": shape.n, "--vz-dur": `${Math.round(Math.min(520, 520 / speed))}ms` })}
+      >
+        {/* Phones: the input in one line. Tapping it (or its pencil) opens the form in place of the player. */}
+        <div className="vz-summary">
+          {panel === "input" ? (
+            <>
+              <b className="vz-edit-title">Change the input</b>
+              <button type="button" className="vz-btn" onClick={closeForm} aria-label="Close without changing">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="vz-edit" ref={editRef} aria-expanded={false} aria-controls={`${uid}-input`} onClick={() => setPanel("input")} disabled={locked}>
+                <span className="vz-edit-text">
+                  <small>{p.fields.map((f) => f.label).join(" · ")}</small>
+                  <b>{p.fields.map((f, k) => <span key={f.name} className={f.kind === "int" ? "is-int" : undefined}>{`${k > 0 ? " · " : ""}${textsOf(input)[f.name]}`}</span>)}</b>
                 </span>
-                <input
-                  type="text"
-                  inputMode="text"
-                  autoComplete="off"
-                  spellCheck={false}
-                  maxLength={120}
-                  value={texts[f.name] ?? ""}
-                  onChange={(e) => setTexts({ ...texts, [f.name]: e.target.value })}
-                  aria-invalid={problem && (!problem.field || problem.field === f.name) ? true : undefined}
-                  aria-describedby={problem ? `${uid}-err` : undefined}
-                />
-              </label>
-            ))}
-            <div className="vz-actions">
-              <button type="submit" className="vz-btn vz-text-btn vz-go">Run</button>
-              <button type="button" className="vz-btn vz-text-btn" onClick={() => load(p.random(Math.random))}>Random</button>
-              <button type="button" className="vz-btn vz-text-btn" onClick={() => load(p.example)}>Reset</button>
-            </div>
-          </form>
-        )}
-        <div className="vz-status">
+                {!locked && (
+                  <span className="vz-edit-tag">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3" /></svg>
+                    <span className="vz-visually-hidden">Edit</span>
+                  </span>
+                )}
+              </button>
+              {!locked && (
+                <button type="button" className="vz-btn" onClick={() => load(p.random(Math.random))} aria-label="Random input">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3" /></svg>
+                </button>
+              )}
+            </>
+          )}
+        </div>
+        <p className="vz-goal">{p.problem}</p>
+
+        <div
+          className={problem ? "vz-inputs has-error" : "vz-inputs"}
+          id={`${uid}-input`}
+          ref={formRef}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && panel === "input") closeForm();
+          }}
+        >
+          <p className="vz-hint">{p.problem}</p>
+          {locked ? (
+            <p className="vz-lock">This is a preview on the post&apos;s example. Running your own input is part of the full version.</p>
+          ) : (
+            <form
+              className="vz-form"
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                submit();
+              }}
+            >
+              <div className="vz-fields">
+                {p.fields.map((f) => {
+                  const bad = problem && (!problem.field || problem.field === f.name);
+                  return (
+                    <div key={f.name} className={`vz-field vz-field-${f.kind}`}>
+                      <label className="vz-field-name" htmlFor={`${uid}-${f.name}`}>{f.label}</label>
+                      <small id={`${uid}-${f.name}-limits`}>{limitsOf(f)}</small>
+                      <div className="vz-field-box">
+                        {f.kind === "int" && <StepButton f={f} by={-1} texts={texts} set={setTexts} />}
+                        <input
+                          id={`${uid}-${f.name}`}
+                          type="text"
+                          inputMode={f.kind === "int" && f.min >= 0 ? "numeric" : "text"}
+                          enterKeyHint="go"
+                          autoComplete="off"
+                          autoCapitalize={f.kind === "text" ? "characters" : "off"}
+                          spellCheck={false}
+                          maxLength={120}
+                          value={texts[f.name] ?? ""}
+                          onChange={(e) => setTexts({ ...texts, [f.name]: e.target.value })}
+                          aria-invalid={bad ? true : undefined}
+                          aria-describedby={`${uid}-${f.name}-limits${bad ? ` ${uid}-err` : ""}`}
+                        />
+                        {f.kind === "int" && <StepButton f={f} by={1} texts={texts} set={setTexts} />}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="vz-actions">
+                <button type="submit" className="vz-btn vz-text-btn vz-go">Run</button>
+                <button type="button" className="vz-btn vz-text-btn" onClick={() => load(p.random(Math.random))}>Random</button>
+                <button type="button" className="vz-btn vz-text-btn" onClick={() => load(p.example)}>Reset</button>
+              </div>
+            </form>
+          )}
           <p className="vz-error" id={`${uid}-err`} role="alert">
             {problem?.msg}
           </p>
-          {!problem && <p className="vz-hint">{p.problem}</p>}
         </div>
-      </div>
 
-      <div className="vz-left">
-        <div className="vz-stage" aria-hidden="true" ref={stageRef}>
-          {/* A new input is drawn fresh: nothing slides in from where it stood in the old one. */}
-          <div className="vz-grid" key={run}>
-            {step.views.map((v) =>
-              v.kind === "array" ? (
-                <ArrayView key={v.id} view={v} top={shape.top[v.id] ?? []} hasWindow={shape.window.includes(v.id)} bottom={(shape.seen[v.id]?.length ?? 0) > (shape.top[v.id]?.length ?? 0)} />
-              ) : v.kind === "tree" ? (
-                <TreeView key={v.id} view={v} />
-              ) : v.kind === "map" ? (
-                <MapView key={v.id} view={v} all={shape.maps[v.id] ?? []} />
-              ) : v.kind === "bars" ? (
-                <BarsView key={v.id} view={v} />
-              ) : v.kind === "grid" ? (
-                <GridView key={v.id} view={v} />
-              ) : v.kind === "list" ? (
-                <ListView key={v.id} view={v} rows={shape.seen[v.id] ?? []} />
-              ) : (
-                <StackView key={v.id} view={v} before={pos.prev !== pos.i ? stackOf(before, v.id) : undefined} />
-              ),
+        <div className="vz-canvas">
+          <div className="vz-stage" aria-hidden="true">
+            {/* A new input is drawn fresh: nothing slides in from where it stood in the old one. */}
+            <div className="vz-grid" key={run}>
+              {step.views.map((v) =>
+                v.kind === "array" ? (
+                  <ArrayView key={v.id} view={v} top={shape.top[v.id] ?? []} hasWindow={shape.window.includes(v.id)} bottom={(shape.seen[v.id]?.length ?? 0) > (shape.top[v.id]?.length ?? 0)} />
+                ) : v.kind === "tree" ? (
+                  <TreeView key={v.id} view={v} />
+                ) : v.kind === "map" ? (
+                  <MapView key={v.id} view={v} all={shape.maps[v.id] ?? []} />
+                ) : v.kind === "bars" ? (
+                  <BarsView key={v.id} view={v} />
+                ) : v.kind === "grid" ? (
+                  <GridView key={v.id} view={v} />
+                ) : v.kind === "list" ? (
+                  <ListView key={v.id} view={v} rows={shape.seen[v.id] ?? []} />
+                ) : v.kind === "stack" ? (
+                  <StackView key={v.id} view={v} before={pos.prev !== pos.i ? stackOf(before, v.id) : undefined} />
+                ) : null,
+              )}
+            </div>
+            {shape.vars.length > 0 && (
+              <div className="vz-vars">
+                {shape.vars.map((name) => {
+                  const v = step.vars?.find((x) => x.name === name)?.value ?? "";
+                  return (
+                    <div key={name} className="vz-var">
+                      <span>{name}</span>
+                      <b style={{ minWidth: `${shape.wide[name]}ch` }}>{v === "" ? "–" : v}</b>
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </div>
-          {shape.vars.length > 0 && (
-            <div className="vz-vars">
-              {shape.vars.map((name) => {
-                const v = step.vars?.find((x) => x.name === name)?.value ?? "";
-                return (
-                  <div key={name} className="vz-var">
-                    <span>{name}</span>
-                    <b>{v === "" ? "–" : v}</b>
-                  </div>
-                );
-              })}
-            </div>
+          {stack && (
+            <CallsView key={`calls${run}`} view={stack} before={pos.prev !== pos.i ? callsOf(before) : undefined} deep={shape.calls} len={shape.callLen} full={shape.callFull} values={step.vars} />
           )}
         </div>
 
@@ -342,6 +450,18 @@ function Workbench({ p, codeHtml, locked }: Props & { p: Pattern }) {
           </div>
         </div>
 
+        <div className="vz-code-slot" id={`${uid}-code`}>
+          <div className="vz-code pseudo-block">
+            <div className="pseudo-head">{"Pseudocode  ·  any language"}</div>
+            <div className="vz-code-scroll" ref={codeRef} style={codeMax === null ? undefined : { maxHeight: codeMax }}>
+              <div className="vz-code-body" style={vars({ "--line": step.line })}>
+                <div className="vz-code-mark" />
+                <div dangerouslySetInnerHTML={{ __html: codeHtml }} />
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div className="vz-controls">
           <input
             className="vz-scrub"
@@ -353,7 +473,11 @@ function Workbench({ p, codeHtml, locked }: Props & { p: Pattern }) {
             onChange={(e) => go(Number(e.target.value))}
             aria-label="Step"
             aria-valuetext={`Step ${pos.i + 1} of ${last + 1}`}
+            style={vars({ "--p": `${last > 0 ? (pos.i / last) * 100 : 100}%` })}
           />
+          <span className="vz-count" aria-hidden="true">
+            {pos.i + 1} / {last + 1}
+          </span>
           <div className="vz-buttons">
             <button type="button" className="vz-btn" onClick={() => go(0)} disabled={pos.i === 0} aria-label="Back to the start">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5l-9 7 9 7z" /></svg>
@@ -369,41 +493,17 @@ function Workbench({ p, codeHtml, locked }: Props & { p: Pattern }) {
             <button type="button" className="vz-btn" onClick={() => go(pos.i + 1)} disabled={done} aria-label="Step forward">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l8 7-8 7z" /></svg>
             </button>
-            <span className="vz-count" aria-hidden="true">
-              {pos.i + 1} / {last + 1}
-            </span>
-            <label className="vz-speed">
-              <span className="vz-visually-hidden">Speed</span>
-              <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
-                {SPEEDS.map((s) => (
-                  <option key={s} value={s}>
-                    {s}×
-                  </option>
-                ))}
-              </select>
-            </label>
           </div>
-        </div>
-      </div>
-
-      <div className="vz-tabs" role="tablist" aria-label="Show">
-        <button type="button" role="tab" className="vz-tab" aria-selected={panel === "code"} aria-controls={`${uid}-code`} onClick={() => setPanel("code")}>
-          Pseudocode
-        </button>
-        <button type="button" role="tab" className="vz-tab" aria-selected={panel === "input"} aria-controls={`${uid}-input`} onClick={() => setPanel("input")}>
-          Your input
-        </button>
-      </div>
-
-      <div className="vz-code-slot" id={`${uid}-code`}>
-        <div className="vz-code pseudo-block">
-          <div className="pseudo-head">{"Pseudocode  ·  any language"}</div>
-          <div className="vz-code-scroll" ref={codeRef} style={codeMax === null ? undefined : { maxHeight: codeMax }}>
-            <div className="vz-code-body" style={vars({ "--line": step.line })}>
-              <div className="vz-code-mark" />
-              <div dangerouslySetInnerHTML={{ __html: codeHtml }} />
-            </div>
-          </div>
+          <label className="vz-speed">
+            <span className="vz-visually-hidden">Speed</span>
+            <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
+              {SPEEDS.map((s) => (
+                <option key={s} value={s}>
+                  {s}×
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </div>
     </div>

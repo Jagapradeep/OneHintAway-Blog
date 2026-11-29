@@ -30,6 +30,20 @@
 | Try every stretch | O(m²) stretches, each checked letter by letter | O(k) |
 | Grow and shrink | O(m + n) | O(k) |
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+Let m be the length of `s` and n the length of `t`.
+
+- **Fill `need`:** one map step per letter of `t`, n in all (3 here).
+- **Grow:** `right` moves once per letter of `s`, m in all (6 here).
+- **Shrink:** `left` only moves forward and never passes `right`, so at most m moves over the whole run (4 here: A, B, D and B leave).
+
+Every move is one map update and one or two compares, O(1) on average. Together that is at most n + 2m moves: **O(m + n)**. The final cut copies the answer once, at most m letters, which doesn't change that.
+
+Trying every stretch means m(m + 1)/2 of them, 21 for 6 letters, and each has to be checked letter by letter.
+
+### Space
+
+`need` holds one entry per different letter seen in `s` or `t`: A, B, C and D here, so 4. That is **O(k)** for k different letters, and the letters of English are a fixed number, so in practice it is constant. The window itself is only two indexes.

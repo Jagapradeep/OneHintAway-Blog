@@ -152,6 +152,16 @@ If a number can be 0 or negative, dropping the oldest day might not lower the to
 | Try every stretch | O(n²) | O(1) |
 | Grow and shrink | O(n) | O(1) |
 
-## How it was tested
+## How the complexity is calculated
 
-The Java, Python and JavaScript versions return 3 on the example and match a try-every-stretch brute force on 3,007 inputs (3,000 random arrays of length 0 to 12 with values 1 to 10, plus edge cases: empty, one number over or exactly at the budget, budget 0, every number over budget). The measure-too-early version returns 4 on the example. On 31 October 2026 all four versions, C++ included, were compiled and run on 3,001 more inputs (3,000 random arrays of length 0 to 12 with values 1 to 10 and budgets 0 to 30, plus the example) and matched the brute force on every one.
+### Time
+
+Don't multiply the two loops; count the moves of each pointer instead. `right` moves once per turn of the outer loop, n times. `left` only moves forward and never passes `right`, so the inner loop runs at most n times **over the whole run**, not n times per turn.
+
+On the example `right` moves 5 times and `left` 3 times: 8 moves, and never more than 2 × 5 = 10. Each move does one add or subtract, so 2n moves of fixed work is **O(n)**. One big number at the end can make `left` run a long way in a single turn, but every step it takes then was saved earlier.
+
+Trying every stretch with a running total checks 5 + 4 + 3 + 2 + 1 = 15 stretches here, n(n + 1)/2 in general: **O(n²)**.
+
+### Space
+
+Only `left`, `right`, `total` and `best`. The window is two indexes into the input, not a copy of it: **O(1)**.

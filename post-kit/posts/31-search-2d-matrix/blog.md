@@ -43,6 +43,16 @@ Quick check: in a grid with 4 columns, index 6 is **{{rc(6, 4)}}**: 6 divided by
 
 A 100 × 100 grid needs at most {{MAX_CHECKS}} checks.
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+Read as one row, the grid has m · n cells, 6 in the example. The loop is post 28's: each check does a fixed amount of work and throws away at least half of the cells that are left. So it takes at most log₂(m · n), rounded down, plus 1 checks: 3 for the 2 × 3 grid, 14 for a 100 × 100 grid.
+
+Finding the cell behind an index is one division and one remainder, so it doesn't add to the count. Total: **O(log(m · n))**. Because log(m · n) = log m + log n, this is the same cost as first finding the row and then searching in it.
+
+Checking every cell costs m · n, 10,000 for the 100 × 100 grid.
+
+### Space
+
+Nothing is flattened or copied: the index is turned into a row and a column when it is needed. `cells`, `low`, `high` and `middle` only: **O(1)**.

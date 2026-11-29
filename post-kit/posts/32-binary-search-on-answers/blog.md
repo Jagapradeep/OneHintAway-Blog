@@ -46,6 +46,19 @@ With 10,000 piles of up to 10⁹ pages, the total hours at speed 1 can pass the 
 | Extra space | O(1) | A few numbers |
 | Try every speed | O(n · m) | The slow way it replaces |
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+Two things multiply here: **speeds tried × cost of trying one**.
+
+- **Speeds tried:** the answers run from 1 to m, the biggest pile, and each try halves the range: about log₂ m. With piles up to 11 that is 4 tries, with piles up to 10⁹ it is 30.
+- **One try:** `hoursAt` does one division per pile, n in all (4 here).
+
+The example does 4 × 4 = 16 divisions. In general it is **O(n log m)**. At LeetCode's limits, 10,000 piles of up to 10⁹, that is 30 × 10,000 = 300,000 divisions. Trying every speed could take 10⁹ × 10,000 = 10¹³.
+
+Note that the log is of the **size of the values**, not of how many there are: searching the answers depends on how wide the answer range is.
+
+### Space
+
+`low`, `high`, `speed` and the running hours: **O(1)**. The total of hours can pass 32 bits, so use a 64-bit number for it.

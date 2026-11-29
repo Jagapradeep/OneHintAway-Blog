@@ -395,6 +395,18 @@ console.log(root.right.value);  // 10
 | Binary tree | height when balanced | O(log n) |
 | Binary tree | height when skewed | O(n) |
 
-## How it was tested
+## How the complexity is calculated
 
-All four programs were compiled and run, and each printed the values in the pseudocode comments: 9, 5, 'c', 4, "ode", and so on down to the tree's 8, 3 and 10. The C++ version prints the stack and queue values once each, because `pop()` there removes without giving the value back (see post 03).
+### Time
+
+Ask one question of each operation: how many places does it touch?
+
+- **Array and string, read by index:** the boxes sit side by side, so the address of box `i` is the start plus `i` box widths. One sum, one read: **O(1)**. Searching may look at every box, and inserting in the middle moves every box after it, so both are **O(n)**. Taking or comparing strings copies or checks them letter by letter: **O(n)**.
+- **Hash map and hash set:** the key is turned into a shelf number by arithmetic, so it goes straight to one shelf: **O(1)** on average. It is slower only when many keys land on the same shelf.
+- **Stack and queue:** they only touch an end, never the middle: **O(1)**.
+- **Linked list:** inserting at the head changes one arrow or two: **O(1)**. There is no address sum, so reaching the k-th node means following k arrows, up to n: **O(n)**.
+- **Binary tree:** visiting every node touches n nodes: **O(n)**. A balanced tree doubles its nodes on each level (1, 2, 4, 8 …), so n nodes fill about log₂ n levels: the height is **O(log n)**. A skewed tree has one node per level, so it is n levels tall.
+
+### Space
+
+Every one of the eight keeps n values, so each takes **O(n)**. A linked list and a tree also keep one or two arrows per value, which is still a fixed amount each.

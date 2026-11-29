@@ -49,6 +49,26 @@ Quick check: 4 friends have **{{len(perms([1, 2, 3, 4]))}}** orders, 4 × 3 × 2
 | Combination sum | O(n^(t/m)) time | t = target, m = the smallest number: the deepest path |
 | Call depth | O(n) for permutations, O(t/m) for combinations | One call per seat or per number added |
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+**Permutations:** count the calls level by level. Seat 1 has 3 choices, seat 2 has 2 left and seat 3 has 1:
+
+| Seats filled | Calls for 1 2 3 |
+| --- | --- |
+| 0 | 1 |
+| 1 | 3 |
+| 2 | 6 |
+| 3 | 6 |
+
+The last level has n! calls, and all levels together stay below 3 · n! (16 calls here, 109,601 for 8 values, where 8! is 40,320). Every call either loops over n values or copies a path of n values, so n work for a fixed multiple of n! calls: **O(n · n!)**.
+
+**Combination sum:** every step adds at least the smallest number m, so a path is at most t/m long (7/2, so 3 numbers). Each call tries up to n numbers, which gives at most about n^(t/m) paths: **O(n^(t/m))**. It is an upper limit; skipping numbers that are too big cuts most of it. The example makes only 10 calls.
+
+### Space
+
+- **Permutations:** `used`, `path` and one waiting call per seat plus the first, 4 calls for 1 2 3: **O(n)**.
+- **Combination sum:** the path and the call stack are as deep as the longest path: **O(t/m)**, 4 calls here.
+
+The saved lists are the answer, so they are counted separately.

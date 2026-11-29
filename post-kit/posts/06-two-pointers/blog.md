@@ -30,6 +30,16 @@ Clues: **the array is sorted** and **you need a pair** with some property, such 
 | Hash map (post 05) | O(n) | O(n) |
 | Two pointers | O(n) | O(1) |
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+At the start `left` and `right` are n − 1 places apart, 5 in the example. Every turn moves exactly one of them one step inward, so the distance drops by 1 each time, and the loop stops when they meet. That allows at most n − 1 turns: the example finds its pair on turn 5, the last one possible.
+
+Each turn does one addition and at most two compares, whatever n is. So the time is n − 1 turns of fixed work: **O(n)**.
+
+The brute force checks every pair: 5 + 4 + 3 + 2 + 1 = 15 here, n(n − 1)/2 in general, **O(n²)**. If the input weren't sorted, sorting it first would cost O(n log n), which would then be the biggest part.
+
+### Space
+
+Only `left`, `right` and `total` are kept, for 6 numbers or 6 million: **O(1)**. That is the gain over the hash map of post 05, which takes the same O(n) time but stores up to n numbers.

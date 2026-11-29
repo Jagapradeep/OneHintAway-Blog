@@ -25,6 +25,14 @@
 | Every subarray | O(n²) | O(1) |
 | Running sums + map | O(n) | O(n) |
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+One turn per number, and each turn does the same four things: add to `sum`, look up `sum - k`, add to `count`, and update one map entry. The map steps are O(1) on average, so 5 numbers cost 5 turns and n numbers cost n: **O(n)**. Nothing stops early, so every input of the same length costs the same.
+
+Checking every subarray with a running sum takes 5 + 4 + 3 + 2 + 1 = 15 additions here, n(n + 1)/2 in general: **O(n²)**. For 20,000 numbers (LeetCode's limit) that is about 200 million against 20,000 turns.
+
+### Space
+
+The map keeps one entry per **different** running sum. The example has running sums 0, 1, 0, 3, 4, 6, with 0 twice, so 5 entries. In the worst case all of them differ, which is n + 1 entries counting the empty start: **O(n)**.

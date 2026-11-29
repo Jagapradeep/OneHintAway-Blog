@@ -43,6 +43,23 @@ This needs distinct values, as in LeetCode 153. With repeats, `nums[middle] == n
 | Extra space | O(1) | Three numbers |
 | Scan for the minimum | O(n) | The slow way it replaces |
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+Each turn compares the middle with the last value of the range and keeps one side. Either side is at most half, rounded up, so the range halves until one slot is left:
+
+| Turn | Slots left |
+| --- | --- |
+| start | 6 |
+| 1 | 3 |
+| 2 | 2 |
+| 3 | 1 |
+
+The number of turns is at most log₂ n rounded up: 3 for 6 values, 13 for 5,000. Each turn is one compare and one move: **O(log n)**. Where the array was cut doesn't matter.
+
+A scan for the minimum looks at every value: O(n). With repeated values the compare can be a tie, and then this loop can no longer promise a half, which is why the problem asks for distinct values.
+
+### Space
+
+`low`, `high` and `middle`: **O(1)**.

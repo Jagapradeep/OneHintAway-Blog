@@ -322,6 +322,7 @@ Each step is a complete picture, not a change from the step before, so the playe
 | `bars` | walls with water, pointers | heights never change |
 | `grid` | rows of cells (values may change, such as `#` in word search) | cells never move |
 | `list` | linked-list nodes in fixed places, each with `next` (a node id or none); straight arrows to a neighbour, an arc for a link that loops back; pointers stand on a node or on none, each in its own row | nodes never move or change value; every `next` and pointer names a real node or none |
+| `calls` | the call stack of a recursion, drawn in the canvas beside the picture: one frame per open call, oldest first, each with `call` (full), `short` (phones), the pseudocode `line` it stands on and an optional `note` | at most one call returns and one is made per step; a waiting call keeps its line; the running call is on the step's line (or was just made by the line the step is on) |
 
 States are the slides' own: `gold` (the current focus), `steel` (done or compared), `dim` (out of play), `plain`, plus `ghost` and `dash` (an empty slot, value `""`) for cells. Keep each `id` the same from step to step: that is how the player slides a pointer or pops a stack item instead of redrawing it.
 

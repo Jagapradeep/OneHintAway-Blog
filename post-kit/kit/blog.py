@@ -1,6 +1,6 @@
 """Code tests in four languages, the blog MDX, the caption and the alt text.
-Contract v1.2 (dsa-post section 10). Every count in "How it was tested" is the
-count that really ran."""
+Contract v1.5 (dsa-post section 10). The tests still run before every export; the
+page explains the complexity instead of listing them."""
 import json
 import re
 import shutil
@@ -89,7 +89,7 @@ def problem_url(p):
     raise ValueError(f"problem {p.get('id')} needs a 'url' (checked to open)")
 
 
-def mdx(post, ns, seq, folder, tested_count, published, n_slides, video_slot, body=None):
+def mdx(post, ns, seq, folder, published, n_slides, video_slot, body=None):
     b = post["blog"]
     fm = ["---", f"number: {post['number']}", f"title: {_q(b.get('title', post['cover']['title'].replace(chr(10), ' ').replace('**', '')))}",
           f"slug: {post['slug']}", f"pattern: {_q(b['pattern'])}", f"section: {_q(b['section'])}", f"summary: {_q(b['summary'])}"]
@@ -119,11 +119,8 @@ def mdx(post, ns, seq, folder, tested_count, published, n_slides, video_slot, bo
     code = []
     for name, lang, fn in LANGS:
         code.append(f"## {name}\n\n```{lang}\n{above(Path(folder) / 'code' / fn)}\n```\n")
-    tested = (f"{b.get('tested_what', post['topic'])} was run in Java, Python, C++ and JavaScript on {tested_count:,} inputs"
-              f"{': ' + b['tested_inputs'] if b.get('tested_inputs') else ''}. Every output matched {b.get('tested_against', 'the Python reference')}."
-              f"{' ' + b['tested_extra'] if b.get('tested_extra') else ''}")
     body = (body.replace("{{PSEUDOCODE}}", "```\n" + pseudocode(seq) + "\n```")
-                .replace("{{CODE}}", "\n".join(code).rstrip()).replace("{{TESTED}}", tested))
+                .replace("{{CODE}}", "\n".join(code).rstrip()))
     return "\n".join(fm) + "\n" + body.strip() + "\n"
 
 

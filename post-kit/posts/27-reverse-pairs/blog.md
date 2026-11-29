@@ -40,6 +40,16 @@ Quick check: with sorted halves 3 7 9 and 1 4, there are **{{cross([3, 7, 9], [1
 | Extra space | O(n) | The merge's buffer |
 | Check every pair | O(n²) | The slow way it replaces |
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+It is merge sort with one more walk per merge, so count that walk. In one call, `j` moves once over the right half. `i` starts at `low`, only moves forward, and **is not reset for the next j**, so it moves at most once over the left half. Together that is no more steps than there are values in the range, the same as the merge itself.
+
+So each level costs at most n for the walks plus n for the merges, 2n. There are about log₂ n levels, and 2n · log₂ n becomes **O(n log n)**.
+
+On 6 4 1 5 2 the walks take 5 moves of `j` and 4 of `i` in the whole run. Checking every pair means n(n − 1)/2, only 10 here but 1,249,975,000 for 50,000 values: **O(n²)**.
+
+### Space
+
+The merge needs a buffer for up to n values: **O(n)**. The call stack adds one call per level, about log₂ n, which is smaller. The count itself is one number (64-bit, because there can be more than 2 billion pairs).

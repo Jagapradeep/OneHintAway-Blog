@@ -144,6 +144,24 @@ All four assume m is at least 2, as in real problems (usually m = 1,000,000,007)
 | Time | O(log n): each round halves n, so n = 1,000,000,000 takes 30 rounds | O(n): a billion multiplications |
 | Extra space | O(1) | O(1) |
 
-## How it was tested
+## How the complexity is calculated
 
-The Java, Python, C++ and JavaScript solutions were each compiled and run with a test harness and compared with a brute-force loop that multiplies n times, taking mod m each time. That covered 1,513 inputs: 13 hand-picked edge cases (n = 0, x = 0, x at least m, m = 2, m = 1,000,000,007, x = 1,000,000,006) and 1,500 random ones with n up to 3,000. They were also compared with Python's built-in `pow(x, n, m)` on 500 random inputs with n up to 10^18 and m up to 3 × 10^9. All 2,013 answers matched in every language, including `power(3, 13, 1000)` = 323.
+### Time
+
+Each round does at most two multiplications, two `mod`s and one halving, so count the rounds. n is halved every time, rounding down, until it is 0:
+
+| n | Rounds |
+| --- | --- |
+| 13 | 4 |
+| 100 | 7 |
+| 1,000,000,000 | 30 |
+
+13 → 6 → 3 → 1 → 0 is 4 rounds. In general it is log₂ n rounded down, plus 1, which is the number of binary digits of n: **O(log n)**. An n with many 1s in binary does the extra `answer` multiplication in more rounds, at most doubling the work.
+
+Multiplying one x at a time takes n multiplications, a billion for n = 10⁹: **O(n)**.
+
+The `mod` after every step matters for this count: it keeps the numbers small, so each multiplication really is one step.
+
+### Space
+
+`answer`, `block` and `n` are all that is kept: **O(1)**. A recursive version would have up to log₂ n + 1 calls waiting.

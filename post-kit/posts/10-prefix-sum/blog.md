@@ -19,6 +19,23 @@ Clue: **many questions that ask "what is the sum from index left to right?"** on
 | Add the numbers up per query | none | O(n) | O(1) |
 | Prefix array | O(n) | O(1) | O(n) |
 
-## How it was tested
+## How the complexity is calculated
 
-{{TESTED}}
+### Time
+
+**Build, once:** one addition per number, 5 here, n in general: **O(n)**.
+
+**Each query:** two reads and one subtraction, whether the range covers 2 numbers or 2 million: **O(1)**.
+
+With q queries the total is n + q steps. Adding each range up by hand costs up to n additions per query, n · q in all:
+
+| n = 1,000 | 1 query | 1,000 queries |
+| --- | --- | --- |
+| Add up each range (worst case) | 1,000 | 1,000,000 |
+| Prefix array | 1,001 | 2,000 |
+
+So the build pays for itself from the second long query on: **O(n + q)** against **O(n · q)**.
+
+### Space
+
+The prefix array has n + 1 numbers, 6 for the example (the extra one is the 0 at the front): **O(n)**. A query adds nothing to that.

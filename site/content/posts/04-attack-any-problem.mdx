@@ -186,6 +186,18 @@ function maxProfit(prices) {
 | Brute force | O(n²) | O(1)        |
 | One pass    | O(n)  | O(1)        |
 
-## How it was tested
+## How the complexity is calculated
 
-All four languages return 5 on the example and 0 on each edge case. Both versions in all four languages were then run on 3,005 inputs (3,000 random price lists of length 1 to 12, the examples, and one list of 3,000 prices) and matched an independent brute force on every one.
+### Time
+
+**Brute force:** it looks at every pair of a buy day and a later sell day. For 6 prices that is 5 + 4 + 3 + 2 + 1 = 15 pairs, and n(n − 1)/2 for n prices. Drop the half and the smaller part: **O(n²)**.
+
+**One pass:** one turn per price, and each turn does two small steps, a `min` and a `max`. That is 6 turns here and n in general: **O(n)**.
+
+The constraints say up to 100,000 prices. The brute force would check 4,999,950,000 pairs, while one pass takes 100,000 turns. That is why step one is to read the constraints: about 10⁸ simple steps is the usual limit.
+
+Both cost the same whatever the prices are, because neither loop stops early.
+
+### Space
+
+The brute force keeps `best` and two indexes, and one pass keeps `cheapest` and `best`. Neither grows with the number of prices, so both use **O(1)**.

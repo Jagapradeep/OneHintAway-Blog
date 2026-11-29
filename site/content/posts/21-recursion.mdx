@@ -105,6 +105,18 @@ Java `long` and C++ `long long` hold factorial(n) exactly up to n = 20; factoria
 - Time: O(n). There are n + 1 calls and n multiplies.
 - Extra space: O(n). Up to n + 1 calls wait on the call stack at once. A for loop multiplying 1 × 2 × … × n keeps only one running total, so it needs O(1).
 
-## How it was tested
+## How the complexity is calculated
 
-The Java, Python, C++ and JavaScript solutions were run on 1,021 inputs (every n from 0 to 20, plus 1,000 random n in that range) and every output matched a loop-based brute force. The call order and the returns 1, 1, 2, 6, 24 came from an instrumented run of factorial(4), and a second instrumented run of factorial(6) peaked at 7 calls on the stack. The trap was run in all four languages: factorial(4) gave 24 each time, and factorial(0) never stopped until it hit the stack limit (StackOverflowError in Java, RecursionError in Python, RangeError in JavaScript, a segmentation fault in C++).
+### Time
+
+Count the calls, then the work inside each one. `factorial(4)` calls 3, 2, 1 and 0: 5 calls, n + 1 in general. Each call does one compare, and every call but the base case does one multiplication, so 4 of those here.
+
+n + 1 calls of fixed work is **O(n)**.
+
+This is the general recipe for a recursion: **number of calls × work per call**. It stays O(n) here because each call makes only one more call. A function that calls itself twice can double the calls on every level.
+
+### Space
+
+A call can't finish before the one it waits for, so at the deepest point all of them are on the call stack at once: 5 for `factorial(4)`, 7 for `factorial(6)`, n + 1 in general. That is **O(n)**, although the code declares no array at all.
+
+A `for` loop multiplying 1 × 2 × … × n does the same multiplications with one running total: **O(1)** space.

@@ -129,7 +129,7 @@
         "say": [
           "An array is a row of boxes, side by side. Each box has a number, called its index, starting from zero.",
           {
-            "say": "Ask for a at index 2, and you get {{A2}}, straight away. Reading by index costs O of 1.",
+            "say": "Ask for [a](/ˈeɪ/) at index 2, and you get {{A2}}, straight away. Reading by index costs O of 1.",
             "show": "Ask for a[2], and you get {{A2}}, straight away. Reading by index costs O(1).",
             "tone": "lift"
           },
@@ -552,7 +552,7 @@
         },
         "say": [
           {
-            "say": "Here's a mistake beginners make. They read a at index 2 as the second box, and expect 2.",
+            "say": "Here's a mistake beginners make. They read [a](/ˈeɪ/) at index 2 as the second box, and expect 2.",
             "show": "Here's a mistake beginners make. They read a[2] as the second box, and expect 2.",
             "tone": "low"
           },
@@ -623,7 +623,7 @@
         ],
         "say": [
           {
-            "say": "Quick one. In this array, what is a at index 2?",
+            "say": "Quick one. In this array, what is [a](/ˈeɪ/) at index 2?",
             "show": "Quick one. In this array, what is a[2]?",
             "tone": "question"
           },

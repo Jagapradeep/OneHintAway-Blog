@@ -4,6 +4,7 @@ Run: python youtube/engine/test_voice.py"""
 import sys
 from pathlib import Path
 
+import re
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -300,6 +301,62 @@ def test_click_found_with_the_second_listeners_times():  # 29 Nov 2026: the hiss
     _, times2, _, _ = E._listen(a, SR, text)
     plan = E._cb_plan(E._to48(a, SR), early, text, times2)
     assert [c[1:] for c in plan["clicks"]] == [("letter", "add")], plan["clicks"]
+
+def test_kokoro_pauses_between_sentences_and_lines():   # 29 Nov 2026: "very slightly fast" between sentences
+    a, spans = E._kokoro_human("Let's write it. The function takes the numbers and the target.")
+    b, _ = E._kokoro_human("An empty map called seen.")
+    v = E._runs_of(E._vad(a[int(spans[0][0] * E.SR): int(spans[1][1] * E.SR)])[0])
+    inside = max(v[i + 1][0] - v[i][1] for i in range(len(v) - 1)) * 0.01
+    va, vb = np.flatnonzero(E._vad(a)[0]), np.flatnonzero(E._vad(b)[0])
+    between = len(a) / E.SR - (va[-1] + 1) * 0.01 + 0.22 + vb[0] * 0.01        # 0.22: the scene's gap between lines
+    assert 0.38 <= inside <= 0.48 and 0.38 <= between <= 0.48, (inside, between)
+
+def test_terms_are_said_without_a_pause():   # 29 Nov 2026: "C plus … plus" in the 03 sample (a 0.16 s pause)
+    lines = ["A hash map. To store a value, Java calls put, and JavaScript calls set. Python and C plus plus write the key in square brackets.",
+             "C plus plus and JavaScript call push.", "Python and C plus plus use square brackets again.",
+             "C plus plus calls erase, and JavaScript calls delete.", "In C plus plus, pop removes the top, but returns nothing.",
+             "For the length, Java and C plus plus call size, and Python calls len.", "Python uses the in keyword, and C plus plus checks the count."]
+    for t in lines:
+        a, _ = E._kokoro_human(t)
+        assert not E.kokoro_audit(t, a)["faults"], (t, E.kokoro_audit(t, a))
+    saved, rx = dict(E.LEXICON), E._LEX                  # the old way: the audit must find the pause
+    try:
+        E.LEXICON.clear(); E._LEX = E.re.compile(r"(?!x)x")
+        a, _ = E._kokoro_human(lines[0])
+        assert any("pause inside 'C plus plus'" in f for f in E.kokoro_audit(lines[0], a)["faults"])
+    finally:
+        E.LEXICON.update(saved); E._LEX = rx
+
+def test_joined_words_are_said_as_one_word():   # 29 Nov 2026: "Java … Script" in the 03 sample
+    # espeak splits a joined-up name into words ("JavaScript" -> "Java Script"), and Kokoro then says two stressed
+    # words with a break. Every such word must reach Kokoro as one word, in every script, without a script change.
+    for w in ("JavaScript", "LeetCode", "ArrayDeque", "HashMap", "LinkedList", "PriorityQueue", "GeeksforGeeks", "YouTube"):
+        p = E._one_word(w)
+        assert p and " " not in p and p.count("ˈ") == 1, (w, p)
+        assert E._lexicon(f"Python and {w} use it.") == f"Python and [{w}](/{p}/) use it."
+    assert E._one_word("Python") is None and E._one_word("deque") is None       # plain words are left alone
+    assert E._lexicon("A four-step plan, it's Big-O.") == "A four-step plan, it's Big-O."
+    import glob
+    for f in glob.glob(str(E.ROOT.parent / "scripts" / "*" / "script.json")):  # every word in every script reaches Kokoro whole
+        for m in re.finditer(r'"say": "((?:[^"\\]|\\.)*)"', open(f, encoding="utf-8").read()):
+            for snt in E._SENT.split(m.group(1)):
+                plain, marks = E._marks(E._lexicon(snt))
+                rest = "".join(ch if not any(a <= k < b for a, b, _ in marks) else " " for k, ch in enumerate(plain))
+                for w in E._WORD.findall(rest):
+                    assert E._one_word(w) is None, (f, w)
+
+def test_lexicon_leaves_marks_alone():
+    assert E._lexicon("In C plus plus, pop.") == "In [C plus plus](/sˌiː plʌs plˈʌs/), pop."
+    assert E._lexicon("In [C plus plus](/x/), pop.") == "In [C plus plus](/x/), pop."
+    assert E.spoken_text(E._lexicon("C plus plus calls insert.")) == "C plus plus calls insert."
+
+def test_letter_a_is_marked():                # 29 Nov 2026: "a at index 2" was read as "eh", the article
+    import yt
+    assert yt.LONE_A.search("Quick one. In this array, what is a at index 2?")
+    assert yt.LONE_A.search("They read a at index 2 as the second box.")
+    assert not yt.LONE_A.search("Quick one. What is [a](/ˈeɪ/) at index 2?")
+    assert not yt.LONE_A.search("A set. Take a map, a list and a stack, and a value at the end.")
+    assert E._cb_text("what is [a](/ˈeɪ/) at index 2?") == 'what is "a" at index 2?'
 
 def test_lines_are_levelled():
     sents = ["Is four on the list?"]

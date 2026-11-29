@@ -43,7 +43,7 @@
             "tone": "pause"
           },
           {
-            "say": "In Java it's a HashMap. In Python, a dict. In C plus plus, an unordered map. In JavaScript, a Map.",
+            "say": "In Java, that's a new HashMap. In Python, a dict. In C plus plus, an unordered map. And in JavaScript, a new Map.",
             "tone": "lift"
           },
           {
@@ -108,9 +108,9 @@
           2
         ],
         "say": [
-          "Arrays first. Appending 7 is add in Java, and append in Python. It's push back in C plus plus, and push in JavaScript.",
-          "Reading the first item is a bracket with index 0. The one exception is a Java list, which uses get.",
-          "And the length: size, len, size, and length."
+          "Arrays first. To append seven, Java calls add, and Python calls append. C plus plus calls push back, and JavaScript calls push.",
+          "Reading the first item uses square brackets with index zero in three of them. A Java list is the exception: it calls get, with index zero.",
+          "For the length, Java and C plus plus call size, and Python calls len. JavaScript reads the length property."
         ],
         "compact": true
       },
@@ -174,11 +174,11 @@
         },
         "say": [
           {
-            "say": "A hash map. Storing a value is put in Java, and set in JavaScript. Python and C plus plus use brackets.",
+            "say": "A hash map. To store a value, Java calls put, and JavaScript calls set. Python and C plus plus write the key in square brackets.",
             "tone": "lift"
           },
-          "Reading it back: get, or brackets.",
-          "Checking for a key: contains key, the word in, count greater than zero, and has.",
+          "To read it back, Java and JavaScript call get. Python and C plus plus use square brackets again.",
+          "To check for a key, Java calls contains key, and JavaScript calls has. Python uses the in keyword, and C plus plus checks that count is above zero.",
           {
             "say": "In JavaScript, use a real Map rather than a plain object. It takes keys of any type.",
             "tone": "warm"
@@ -242,11 +242,9 @@
           2
         ],
         "say": [
-          "A set. Adding is add, except C plus plus, which says insert.",
-          "Checking is contains, in, count, or has.",
-          {
-            "say": "Removing is remove, remove, erase, and delete."
-          }
+          "A set. Java, Python and JavaScript all call add. C plus plus calls insert.",
+          "To check for a value, Java calls contains, and JavaScript calls has. Python uses the in keyword, and C plus plus checks the count.",
+          "To remove it, Java and Python call remove. C plus plus calls erase, and JavaScript calls delete."
         ],
         "compact": true
       },
@@ -306,12 +304,12 @@
         ],
         "say": [
           {
-            "say": "A stack. In Java, use an ArrayDeque. Python and JavaScript use a plain list, or array.",
+            "say": "A stack. In Java, use an ArrayDeque. Python and JavaScript use a plain list, or array. To push, Python calls append, and the other three call push.",
             "tone": "lift"
           },
-          "Looking at the top: peek, the last index, top, and the last index again.",
+          "To look at the top, Java calls peek, and C plus plus calls top. Python and JavaScript read the last index.",
           {
-            "say": "Pop looks the same in all four. But it doesn't behave the same. Hold that thought.",
+            "say": "To pop, all four call pop. It looks the same, but it doesn't behave the same. Hold that thought.",
             "tone": "reveal"
           }
         ],
@@ -377,13 +375,13 @@
         },
         "say": [
           {
-            "say": "A queue. Join at the back: offer, append, push, push.",
+            "say": "A queue. To join at the back, Java calls offer, and Python calls append. C plus plus and JavaScript call push.",
             "tone": "lift"
           },
-          "Look at the front: peek, index 0, front, and index head in JavaScript.",
+          "To look at the front, Java calls peek, and C plus plus calls front. Python reads index zero, and JavaScript reads index head.",
           {
-            "say": "Leave from the front: poll, pop left, pop, and head plus plus. In Python, the deque comes from the collections module.",
-            "show": "Leave from the front: poll, popleft, pop, and head++. In Python, deque comes from the collections module."
+            "say": "To leave from the front, Java calls poll, and Python calls pop left. C plus plus calls pop, and JavaScript reads head, then adds one. Python's deque comes from the collections module.",
+            "show": "To leave from the front, Java calls poll, and Python calls popleft. C++ calls pop, and JavaScript reads q[head++]. Python's deque comes from the collections module."
           }
         ],
         "compact": true

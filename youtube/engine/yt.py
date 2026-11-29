@@ -114,6 +114,10 @@ def lines_of(sc):
     src = [sc["steps"][k] for k in sorted(sc["steps"], key=int)] if "steps" in sc else sc.get("say", [])
     return [l if isinstance(l, dict) else {"say": l} for l in src]
 
+# the letter a used as a name ("a at index 2", "a is sorted"): no article is followed by these words
+LONE_A = re.compile(r"(?<![\[\w'])[aA](?![\]\w'])(?=\s*(?:$|[,.;:?!]|\s+(?:at|is|was|comes|of|in|on|to|and|or|plus|minus|times|"
+                    r"equals|with|from|by|has|holds|gets|becomes|points|needs)\b))")
+
 def spoken(sc):
     return [l for l in lines_of(sc) if "say" in l]
 
@@ -585,6 +589,12 @@ def check(spec, fmt, errors, warns):
         errors.append(f"{fmt}: {tagged} of {total} lines carry a tone tag; keep it to about half at most, never every line")
     if total >= 6 and tagged / total < 0.2:
         errors.append(f"{fmt}: only {tagged} of {total} lines carry a tone tag; aim for about one in three so the voice rises and falls")
+    for sc in scenes:                                # 29 Nov 2026: "a at index 2" was read as the article ("uh", "eh")
+        for l in spoken(sc):
+            m = LONE_A.search(l["say"])
+            if m:
+                errors.append(f"{fmt}/{sc['id']}: the letter a in {l['say'][max(0, m.start() - 20): m.end() + 12]!r} "
+                              "is read as the article; write [a](/ˈeɪ/)")
     if fmt == "long":
         if HYPE.search(spec["youtube"]["description"]):
             errors.append(f"YouTube description uses {HYPE.search(spec['youtube']['description']).group(0)!r}")
@@ -920,11 +930,15 @@ def main():
         only = [f for f in fmts if a.video == f or (a.video == "both" and f in ("long", "short"))]
         for fmt in (only or fmts):           # a machine that renders one video voices only that one
             eng = a.voice_engine or engine_for(vc, fmt)
-            E.set_voice_engine(eng); E.VOICE_ERRORS.clear(); E.VOICE_NOTES.clear()
+            E.set_voice_engine(eng); E.VOICE_ERRORS.clear(); E.VOICE_NOTES.clear(); E.KOKORO_FAULTS.clear(); E.KOKORO_NOTES.clear()
             out = Path(a.out) / (name + ("-chatterbox" if eng == "chatterbox" else "")); outs.add(out)
             vid, html = build(spec, fmt, a.voice or vc.get("name", "af_heart"), vc.get("speed", 1.0)); vids[fmt] = vid
             vid.engine = eng; vid.voice_notes = list(E.VOICE_NOTES)
             errors += [f"{fmt} VOICE {e}" for e in E.VOICE_ERRORS]
+            # Kokoro says a line the same way every time, so a fault is found when the script is checked and fixed
+            # there (a LEXICON entry); a render never stops for the voice, so there it is a warning.
+            (warns if a.video else errors).extend(f"{fmt} KOKORO {e}" for e in dict.fromkeys(E.KOKORO_FAULTS))
+            warns.extend(f"{fmt} listen once: {e}" for e in dict.fromkeys(E.KOKORO_NOTES))
             # Length and chapter targets are checked when the script is written, with Kokoro's timing. Another voice
             # paces differently, so there a miss is a warning; only YouTube's own limit (Shorts up to 3 minutes) fails.
             target = errors if eng == "kokoro" else warns

@@ -1,6 +1,6 @@
 """Sample engine for One Hint Away videos: scenes + Kokoro voice + word captions + sound,
 rendered frame by frame with Playwright (the post kit's own animation player is embedded)."""
-import hashlib, json, math, os, re, subprocess
+import functools, hashlib, json, math, os, re, subprocess
 from pathlib import Path
 import numpy as np
 import soundfile as sf
@@ -48,7 +48,114 @@ def human(text, voice="af_heart", speed=1.0, tone=None):
     """One narration line as (audio at 48 kHz, [(start, end) per sentence]), from the voice engine in use."""
     if VOICE_ENGINE == "chatterbox":
         return _cb_human(text)
-    return _kokoro_human(text, voice, speed, tone)
+    a, spans = _kokoro_human(text, voice, speed, tone)
+    audit = kokoro_audit(text, a, tone)
+    KOKORO_FAULTS.extend(f"{spoken_text(text)[:60]!r}: {f}" for f in audit["faults"])
+    KOKORO_NOTES.extend(f"{spoken_text(text)[:60]!r}: {f}" for f in audit["notes"])
+    return a, spans
+
+# ---- Kokoro, made dependable (29 Nov 2026). Kokoro gives the same audio for the same text, so a fault found once is
+# found every time: it is caught when a script is checked and fixed for good, never left to a viewer's ear.
+# 1. LEXICON: terms Kokoro must say one fixed way. Applied to every Kokoro sentence automatically (scripts keep plain
+#    words), so a fix here fixes every video. "C plus plus" came out as "C plus … plus" (a 0.25 s pause between the
+#    two words, in some sentences only); with the first "plus" unstressed it is said as one term everywhere.
+# 2. kokoro_audit(): every Kokoro line is measured. A pause inside a TERM (or between two identical words, like
+#    "plus plus") is a fault: yt.py fails the script check, and the fix is a LEXICON entry here, so it holds for every
+#    video; test_voice.py keeps it fixed. The second listener's word doubts are notes, not faults: on Kokoro it
+#    flags about 1 line in 20 that is said right ("sorted" heard as "sordid"), so they go to the listen list.
+LEXICON = {"C plus plus": "sˌiː plʌs plˈʌs"}
+TERM_GAP = 0.12       # a silence this long inside a term is heard as a stop ("C plus … plus"); a stop consonant's own
+                      # closure is about 0.05 s
+TERMS = ["C plus plus", "O of n squared", "O of n log n", "O of log n", "O of n", "O of 1", "O of k", "Big-O", "Two Sum",
+         "LeetCode", "hash map", "hash set", "linked list", "binary tree", "push back", "pop left", "contains key",
+         "one hint away dot com", "Valid Anagram", "Group Anagrams", "Valid Parentheses", "Contains Duplicate"]
+KOKORO_FAULTS = []    # script-check failures (a pause inside a term)
+KOKORO_NOTES = []     # worth one listen (the second listener heard a word differently)
+_LEX = re.compile("|".join(r"(?<![\[\w])" + re.escape(k) + r"(?![\w\]])" for k in sorted(LEXICON, key=len, reverse=True)))
+
+_WORD = re.compile(r"(?<![\w'\[-])[A-Za-z]+(?![\w'\]-])")
+
+@functools.lru_cache(maxsize=4096)
+def _one_word(word):
+    """The sound of one written word as ONE word. espeak splits joined-up names into separate words ("JavaScript"
+    becomes "Java Script", "LeetCode" "Leet Code"), and Kokoro then says them as two stressed words with a break
+    between, like "Java … Script". Joined back: the first stress stays, later ones become secondary. None when
+    espeak already reads it as one word."""
+    global _tok
+    if _tok is None:
+        from kokoro_onnx.tokenizer import Tokenizer
+        _tok = Tokenizer()
+    p = _tok.phonemize(word, "en-us").strip()
+    if " " not in p:
+        return None
+    joined = p.replace(" ", ""); k = joined.find("ˈ")
+    return joined if k < 0 else joined[: k + 1] + joined[k + 1:].replace("ˈ", "ˌ")
+
+def _lexicon(snt):
+    """Give lexicon terms their fixed sound, and every joined-up word one word's sound, outside any mark the script
+    already has."""
+    def plain(t):
+        t = _LEX.sub(lambda x: f"[{x.group(0)}](/{LEXICON[x.group(0)]}/)", t)
+        out, pos = "", 0                                    # words inside the marks just added stay as they are
+        for m in _MARK.finditer(t):
+            out += _WORD.sub(lambda x: f"[{x.group(0)}](/{_one_word(x.group(0))}/)" if _one_word(x.group(0)) else x.group(0),
+                             t[pos:m.start()]) + m.group(0); pos = m.end()
+        return out + _WORD.sub(lambda x: f"[{x.group(0)}](/{_one_word(x.group(0))}/)" if _one_word(x.group(0)) else x.group(0), t[pos:])
+    out, pos = "", 0
+    for m in _MARK.finditer(snt):
+        out += plain(snt[pos:m.start()]) + m.group(0); pos = m.end()
+    return out + plain(snt[pos:])
+
+def _stops_after(spoken, n):
+    """For each of the listener's words: is there punctuation right after it? (a pause belongs there)"""
+    import listen as L
+    out = []
+    for tok in spoken.replace("’", "'").split():
+        k = len(L.words_of(tok, norm_words))
+        out += [False] * max(0, k - 1) + ([bool(re.search(r"[,.;:?!]$", tok))] if k else [])
+    return (out + [False] * n)[:n]
+
+def kokoro_audit(text, a, tone=None):
+    """Faults in one Kokoro line (cached: the audio never changes for the same text). [] when clean."""
+    key = hashlib.sha1(f"audit|{text}|{tone}|{sorted(LEXICON.items())}|{TERMS}|{CB['listen_word']}|{CB['listen_gap']}|a3".encode()).hexdigest()[:16]
+    f = CACHE / f"kaudit-{key}.json"
+    if f.exists():
+        return json.loads(f.read_text())
+    import listen as L
+    if not L.available():
+        return {"faults": ["second listener missing: Kokoro lines were not checked"], "notes": []}
+    spoken = spoken_text(text); words = L.words_of(spoken, norm_words)
+    lp = L.logprobs(a, SR); s = L.score(lp, words); faults, notes = [], []
+    for w, c, h in zip(words, s["words"], s["heard_words"]):
+        if c >= CB["listen_word"] and not _same_sound(w, h):
+            notes.append(f"the second listener heard {h or 'nothing'!r} for {w!r}")
+    for k, (c, h) in enumerate(zip(s["gaps"], s["heard_gaps"])):
+        if c >= CB["listen_gap"] and h.strip():
+            notes.append(f"an extra sound {h!r} " + (f"before {words[k]!r}" if k < len(words) else "at the end"))
+    runs = _runs_of(_vad(a)[0])
+    silences = [(runs[i][1] * VAD["hop"], runs[i + 1][0] * VAD["hop"]) for i in range(len(runs) - 1)]
+    stop = _stops_after(spoken, len(words))                                    # punctuation after each word
+    twins = [f"{x} {x}" for k, (x, y) in enumerate(zip(words, words[1:])) if x == y and not stop[k]]   # "plus plus"
+    for term in dict.fromkeys(TERMS + twins):
+        tw = L.words_of(term, norm_words)
+        for i in range(len(words) - len(tw) + 1):
+            if words[i:i + len(tw)] != tw or any(t is None for t in s["times"][i:i + len(tw)]) or any(stop[i:i + len(tw) - 1]):
+                continue
+            for k in range(i, i + len(tw) - 1):
+                lo, hi = s["times"][k][1], s["times"][k + 1][0]          # between the two words' marks...
+                w0, w1 = s["times"][k][0], s["times"][k + 1][1]          # ...and inside the pair
+                gap = max([g1 - g0 for g0, g1 in silences if g0 < hi and g1 > lo and g0 >= w0 - 0.05 and g1 <= w1 + 0.05] or [0.0])
+                if gap >= TERM_GAP:
+                    faults.append(f"a {gap:.2f} s pause inside {term!r} (give it a LEXICON entry in engine.py)")
+    out = {"faults": list(dict.fromkeys(faults)), "notes": notes}
+    f.write_text(json.dumps(out))
+    return out
+
+# Silence Kokoro leaves between sentences, added to its own ~0.03 s at each edge. 29 Nov 2026, Jaga: "very slightly
+# fast". Measured before: 0.37 s between sentences in a line, but only 0.26 s between lines (just the scene's 0.22 s
+# gap), so a new line followed the last one sooner than a sentence followed a sentence. Now both are about 0.42 s.
+KOKORO_PAUSE = {".": 0.39, "!": 0.47, "?": 0.55}
+KOKORO_LINE_TAIL = 0.16
 
 def _kokoro_human(text, voice="af_heart", speed=1.0, tone=None):
     """One narration line, said sentence by sentence: Kokoro's own intonation from the punctuation, stressed words,
@@ -58,7 +165,7 @@ def _kokoro_human(text, voice="af_heart", speed=1.0, tone=None):
     sents = [x for x in _SENT.split(text.strip()) if x]
     parts, spans, t = [], [], 0.0
     for k, snt in enumerate(sents):
-        plain, marks = _marks(snt)
+        plain, marks = _marks(_lexicon(snt))
         h = int(hashlib.sha1(plain.encode()).hexdigest()[:6], 16) / 0xFFFFFF
         sp, st = speed * sp0 * (0.975 + 0.05 * h), st0 + (h - 0.5) * 0.3
         if plain.endswith("?"):
@@ -71,8 +178,9 @@ def _kokoro_human(text, voice="af_heart", speed=1.0, tone=None):
         spans.append((t, t + len(a) / SR)); t += len(a) / SR
         parts.append(a)
         if k < len(sents) - 1:
-            gap = 0.5 if plain.endswith("?") else (0.42 if plain.endswith("!") else 0.34)
+            gap = KOKORO_PAUSE["?" if plain.endswith("?") else ("!" if plain.endswith("!") else ".")]
             parts.append(np.zeros(int(gap * SR), np.float32)); t += gap
+    parts.append(np.zeros(int(KOKORO_LINE_TAIL * SR), np.float32))
     return np.concatenate(parts).astype(np.float32), spans
 
 def speak(text, voice="af_heart", speed=1.0, pitch=1.0, marks=()):
@@ -572,7 +680,7 @@ def _fallback(text, why):
     """Kokoro's af_heart says the line (always the right words), levelled like the rest. Listed in the listen list."""
     global LAST_META
     a, spans = _kokoro_human(text)
-    a = _level(a)
+    a = _level(np.concatenate([a, np.zeros(int(max(0.0, LINE_TAIL - KOKORO_LINE_TAIL) * SR), np.float32)]))
     meta = {"spans": [list(x) for x in spans], "fallback": "kokoro", "note": f"said by Kokoro: {why}", "takes": CB["tries"]}
     LAST_META = {**meta, "text": spoken_text(text)}
     VOICE_NOTES.append(f"{spoken_text(text)!r}: said by Kokoro ({why})")

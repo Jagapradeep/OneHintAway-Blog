@@ -10,6 +10,7 @@ import { AccountMenu } from "@/components/AccountMenu";
 import { ScrollReset } from "@/components/ScrollReset";
 import { API_URL } from "@/lib/api";
 import { getAllPosts } from "@/lib/posts";
+import { SocialIcon } from "@/components/SocialIcon";
 import { SignupForm } from "@/components/SignupForm";
 import { ACCOUNT_SCRIPT, ACCOUNTS_ON, INSTAGRAM_URL, SIGNUP_ON, SITE_URL, UMAMI_URL, UMAMI_WEBSITE_ID, YOUTUBE_URL } from "@/lib/site";
 import { themeScript } from "@/lib/theme";
@@ -102,15 +103,23 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               <Link href="/about/">About</Link>
               {ACCOUNTS_ON && <Link href="/privacy/">Privacy</Link>}
             </nav>
-            <div className="footer-links">
+            <div className="footer-links footer-follow">
               <p className="footer-heading">Follow</p>
-              <a href={INSTAGRAM_URL} target="_blank" rel="noopener">
-                Instagram · @onehintaway
+              <div className="social-row">
+                <a href={INSTAGRAM_URL} target="_blank" rel="noopener" className="social-link" aria-label="Instagram, @onehintaway" title="Instagram">
+                  <SocialIcon name="instagram" />
+                </a>
+                <a href={YOUTUBE_URL} target="_blank" rel="noopener" className="social-link" aria-label="YouTube, @onehintaway" title="YouTube">
+                  <SocialIcon name="youtube" />
+                </a>
+                <span>@onehintaway</span>
+              </div>
+              <a href="mailto:hello@onehintaway.com" className="social-row" title="Email">
+                <span className="social-link">
+                  <SocialIcon name="email" />
+                </span>
+                <span>hello@onehintaway.com</span>
               </a>
-              <a href={YOUTUBE_URL} target="_blank" rel="noopener">
-                YouTube · @onehintaway
-              </a>
-              <a href="mailto:hello@onehintaway.com">Email · hello@onehintaway.com</a>
             </div>
           </footer>
         </div>

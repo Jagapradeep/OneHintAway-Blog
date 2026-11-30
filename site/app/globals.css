@@ -260,6 +260,20 @@ html { -webkit-tap-highlight-color: transparent; }
 .footer-links a { color: var(--text-2); text-decoration: none; font-weight: 600; }
 @media (hover: hover) { .footer-links a:hover { color: var(--gold); } }
 
+/* Instagram, YouTube and email icons (components/SocialIcon.tsx): the colour of the text around them, in round
+   buttons like the theme switch. The handle is the same on both, so it is written once. */
+.social-icon { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.social-icon-solid { fill: currentColor; stroke-width: 1.2; }
+.social-row { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-weight: 600; white-space: nowrap; }
+.footer-follow { gap: 10px; }
+.footer-follow .footer-heading { margin-bottom: 0; }
+.social-link {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  border: 1.5px solid var(--border-strong); border-radius: 50%; background: var(--card-top);
+}
+@media (hover: hover) { .social-link:hover, .social-row:hover > span.social-link { color: var(--gold); border-color: var(--accent-border); } }
+.cta-actions .button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
+
 /* Light / dark switch: shows the sun in dark mode (switch to light) and the moon in light mode. */
 .theme-toggle {
   display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
@@ -430,7 +444,7 @@ html { -webkit-tap-highlight-color: transparent; }
 .cta-band h2 { margin: 0 0 6px; }
 .cta-band p { margin: 0; color: var(--text-2); max-width: 56ch; }
 .cta-actions { display: flex; flex-wrap: wrap; gap: 12px; }
-@media (max-width: 480px) { .cta-actions { width: 100%; } .cta-actions .button { flex: 1 1 100%; justify-content: center; text-align: center; } }
+@media (max-width: 480px) { .cta-actions { width: 100%; } .cta-actions .button { flex: 1 1 100%; } }
 
 /* ---------- Post cards ---------- */
 .post-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
@@ -772,8 +786,9 @@ pre.shiki { background: var(--code-bg) !important; }
   :root { --header-h: 0px; }
   .site-header-wrap { position: static; }
   .site-header { grid-template-columns: 1fr auto; grid-template-areas: "brand theme" "nav nav"; padding-top: 14px; padding-bottom: 10px; }
-  .site-footer { grid-template-columns: 1fr 1fr; }
+  .site-footer { grid-template-columns: 1fr auto; }
   .footer-brand { grid-column: 1 / -1; }
+  @media (max-width: 389px) { .footer-follow { grid-column: 1 / -1; } }
   .stats { grid-template-columns: repeat(2, auto); gap: 16px 40px; }
   .steps { grid-template-columns: 1fr; }
   .home-block { margin-top: 56px; }

@@ -3,6 +3,7 @@ import { HeroArt } from "@/components/HeroArt";
 import { PostList } from "@/components/PostList";
 import { getPostsBySection, getSiteStats } from "@/lib/posts";
 import { SECTIONS, pad2, sectionIndex, slugify } from "@/lib/sections";
+import { SocialIcon } from "@/components/SocialIcon";
 import { INSTAGRAM_URL, YOUTUBE_URL } from "@/lib/site";
 
 const STEPS = [
@@ -148,9 +149,11 @@ export default function Home() {
         </div>
         <div className="cta-actions">
           <a href={INSTAGRAM_URL} target="_blank" rel="noopener" className="button">
+            <SocialIcon name="instagram" />
             Follow on Instagram
           </a>
           <a href={YOUTUBE_URL} target="_blank" rel="noopener" className="button button-ghost">
+            <SocialIcon name="youtube" />
             Watch on YouTube
           </a>
         </div>

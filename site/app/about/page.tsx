@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { API_URL } from "@/lib/api";
-import { ACCOUNTS_ON, INSTAGRAM_URL, SIGNUP_ON } from "@/lib/site";
+import { ACCOUNTS_ON, INSTAGRAM_URL, SIGNUP_ON, YOUTUBE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "About | One Hint Away",
@@ -22,6 +22,10 @@ export default function AboutPage() {
         It started on Instagram at{" "}
         <a href={INSTAGRAM_URL} target="_blank" rel="noopener">
           @onehintaway
+        </a>
+        , with videos on{" "}
+        <a href={YOUTUBE_URL} target="_blank" rel="noopener">
+          YouTube
         </a>
         . This site is its home: every post, with everything that doesn&apos;t fit in a carousel.
       </p>

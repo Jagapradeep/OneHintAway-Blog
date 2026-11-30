@@ -429,6 +429,8 @@ html { -webkit-tap-highlight-color: transparent; }
 }
 .cta-band h2 { margin: 0 0 6px; }
 .cta-band p { margin: 0; color: var(--text-2); max-width: 56ch; }
+.cta-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+@media (max-width: 480px) { .cta-actions { width: 100%; } .cta-actions .button { flex: 1 1 100%; justify-content: center; text-align: center; } }
 
 /* ---------- Post cards ---------- */
 .post-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }

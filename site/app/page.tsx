@@ -3,7 +3,7 @@ import { HeroArt } from "@/components/HeroArt";
 import { PostList } from "@/components/PostList";
 import { getPostsBySection, getSiteStats } from "@/lib/posts";
 import { SECTIONS, pad2, sectionIndex, slugify } from "@/lib/sections";
-import { INSTAGRAM_URL } from "@/lib/site";
+import { INSTAGRAM_URL, YOUTUBE_URL } from "@/lib/site";
 
 const STEPS = [
   {
@@ -144,11 +144,16 @@ export default function Home() {
       <section className="cta-band" aria-label="Follow One Hint Away">
         <div>
           <h2>One new pattern every few days.</h2>
-          <p>Follow @onehintaway on Instagram for the slides as they come out, then come back here for the code.</p>
+          <p>Follow @onehintaway on Instagram for the slides and on YouTube for the videos, then come back here for the code.</p>
         </div>
-        <a href={INSTAGRAM_URL} target="_blank" rel="noopener" className="button">
-          Follow on Instagram
-        </a>
+        <div className="cta-actions">
+          <a href={INSTAGRAM_URL} target="_blank" rel="noopener" className="button">
+            Follow on Instagram
+          </a>
+          <a href={YOUTUBE_URL} target="_blank" rel="noopener" className="button button-ghost">
+            Watch on YouTube
+          </a>
+        </div>
       </section>
     </div>
   );

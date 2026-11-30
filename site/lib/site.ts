@@ -1,4 +1,5 @@
 export const INSTAGRAM_URL = "https://www.instagram.com/onehintaway/";
+export const YOUTUBE_URL = "https://www.youtube.com/@onehintaway";
 
 // The footer's "new patterns by email" form: shown whenever the API address is set.
 // NEXT_PUBLIC_SIGNUP=off hides it (for example while email sending is broken).

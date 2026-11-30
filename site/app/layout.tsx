@@ -11,7 +11,7 @@ import { ScrollReset } from "@/components/ScrollReset";
 import { API_URL } from "@/lib/api";
 import { getAllPosts } from "@/lib/posts";
 import { SignupForm } from "@/components/SignupForm";
-import { ACCOUNT_SCRIPT, ACCOUNTS_ON, INSTAGRAM_URL, SIGNUP_ON, SITE_URL, UMAMI_URL, UMAMI_WEBSITE_ID } from "@/lib/site";
+import { ACCOUNT_SCRIPT, ACCOUNTS_ON, INSTAGRAM_URL, SIGNUP_ON, SITE_URL, UMAMI_URL, UMAMI_WEBSITE_ID, YOUTUBE_URL } from "@/lib/site";
 import { themeScript } from "@/lib/theme";
 import "./globals.css";
 
@@ -106,6 +106,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               <p className="footer-heading">Follow</p>
               <a href={INSTAGRAM_URL} target="_blank" rel="noopener">
                 Instagram · @onehintaway
+              </a>
+              <a href={YOUTUBE_URL} target="_blank" rel="noopener">
+                YouTube · @onehintaway
               </a>
               <a href="mailto:hello@onehintaway.com">Email · hello@onehintaway.com</a>
             </div>

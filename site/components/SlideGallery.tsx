@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lockPage } from "@/lib/panel-lock";
 
 type Props = { number: number; slides: number; video?: number; title: string };
 
@@ -19,7 +20,16 @@ export function SlideGallery({ number, slides, video, title }: Props) {
   const [nativeFull, setNativeFull] = useState(false);
   const [overlayFull, setOverlayFull] = useState(false);
   const full = nativeFull || overlayFull;
+  const placeRef = useRef<number | null>(null);
   const base = `/posts/${pad(number)}`;
+
+  // While full screen the slides take no room on the page, so the page gets shorter and the
+  // browser scrolls it. Back from full screen, the reader is put where they were.
+  useLayoutEffect(() => {
+    if (full || placeRef.current === null) return;
+    window.scrollTo({ top: placeRef.current, behavior: "instant" });
+    placeRef.current = null;
+  }, [full]);
 
   useEffect(() => {
     currentRef.current = current;
@@ -71,11 +81,10 @@ export function SlideGallery({ number, slides, video, title }: Props) {
       if (e.key === "Escape") setOverlayFull(false);
     };
     document.addEventListener("keydown", onKey);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlock = lockPage();
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflow;
+      unlock();
     };
   }, [overlayFull]);
 
@@ -92,6 +101,7 @@ export function SlideGallery({ number, slides, video, title }: Props) {
   async function toggleFull() {
     const box = boxRef.current;
     if (!box) return;
+    if (!full) placeRef.current = window.scrollY;
     if (nativeFull) {
       await document.exitFullscreen().catch(() => {});
     } else if (overlayFull) {

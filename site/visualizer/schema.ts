@@ -58,6 +58,8 @@ export interface ArrayView {
   window?: Win;
   /** True when the positions are not indexes worth showing (a row of candidate answers, say). */
   hideIndex?: boolean;
+  /** Columns to lay the row out in, when it lines up index by index with a longer row (default: its own length). */
+  cols?: number;
 }
 
 export interface StackView {
@@ -303,6 +305,7 @@ const isVal = (v: unknown) => typeof v === "string" || (typeof v === "number" &&
 function checkArray(v: ArrayView, first: ArrayView): string | null {
   const n = first.cells.length;
   if (!Array.isArray(v.cells) || v.cells.length !== n) return `cell count changed from ${n} to ${v.cells?.length}`;
+  if (v.cols !== first.cols || (v.cols !== undefined && (!Number.isInteger(v.cols) || v.cols < n))) return `cols must stay the same and hold all ${n} cells`;
   const cellIds = new Set<string>();
   for (const [k, c] of v.cells.entries()) {
     if (!c.id || cellIds.has(c.id)) return `cell ${k}: id "${c.id}" is missing or repeated`;

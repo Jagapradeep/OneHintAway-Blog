@@ -22,7 +22,7 @@ export function arr(
   t: Tile[],
   state: (i: number) => CellState,
   pointers: Pointer[] = [],
-  more: { window?: Win; label?: string; hideIndex?: boolean } = {},
+  more: { window?: Win; label?: string; hideIndex?: boolean; cols?: number } = {},
 ): ArrayView {
   return { kind: "array", id, ...more, cells: t.map((x, i) => ({ id: x.id, v: x.v, state: x.v === "" ? "dash" : state(i) })), pointers };
 }

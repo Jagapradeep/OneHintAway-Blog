@@ -26,7 +26,7 @@ const SPEEDS = [0.5, 1, 2];
 const STEP_MS = 1600;
 const LINE_PX = 22; // one pseudocode line (see .vz-code pre.shiki)
 const PHONE_PX = 720; // a narrower box gets the phone layout (see .vz in globals.css)
-const CODE_MIN = 104; // four lines: the pseudocode box never gets smaller than this
+const CODE_MIN = 96; // four lines: the pseudocode box never gets smaller than this
 
 type Texts = Record<string, string>;
 type Problem = { field?: string; msg: string };
@@ -117,8 +117,12 @@ function Workbench({ p, codeHtml, locked }: Props & { p: Pattern }) {
   const shape = useMemo(() => {
     const wide: Record<string, number> = {}; // the longest value of each variable, so its chip never changes size
     const seen: Record<string, string[]> = {}; // pointer ids per view, in the order they first appear
+    const labelled: string[] = []; // array views with a label above them
     const window: string[] = []; // array views that show a window on some step
     const maps: Record<string, MapEntry[]> = {}; // every entry a map view ever holds
+    const mapLen: Record<string, Record<string, number>> = {}; // and the most letters each of them has
+    let val = 1; // the letters of the longest value in a cell
+    let tall = 1; // the rows of a grid, and one more for a row of cells with it: they limit how big a cell can be
     let n = 0; // the widest row of cells
     let deep = 0; // the tallest stack
     let calls = 0; // the most calls open at once
@@ -129,13 +133,21 @@ function Workbench({ p, codeHtml, locked }: Props & { p: Pattern }) {
       for (const v of s.views) {
         if (v.kind === "map") {
           const all = (maps[v.id] ??= []);
-          for (const e of v.entries) if (!all.some((x) => x.id === e.id)) all.push(e);
+          for (const e of v.entries) {
+            if (!all.some((x) => x.id === e.id)) all.push(e);
+            const lens = (mapLen[v.id] ??= {});
+            lens[e.id] = Math.max(lens[e.id] ?? 1, String(e.k).length + String(e.v).length);
+          }
         } else if (v.kind === "calls") {
           calls = Math.max(calls, v.frames.length);
           callLen = Math.max(callLen, ...v.frames.map((f) => f.short.length));
           callFull = Math.max(callFull, ...v.frames.map((f) => f.call.length));
         } else if (v.kind === "stack") deep = Math.max(deep, v.items.length);
-        else if (v.kind === "grid") n = Math.max(n, ...v.rows.map((r) => r.length));
+        else if (v.kind === "grid") {
+          n = Math.max(n, ...v.rows.map((r) => r.length));
+          tall = Math.max(tall, v.rows.length + (s.views.some((x) => x.kind === "array") ? 1 : 0));
+          for (const c of v.rows.flat()) val = Math.max(val, String(c.v).length);
+        }
         else if (v.kind === "tree") n = Math.max(n, treeColumns(v));
         else if (v.kind === "list") {
           n = Math.max(n, v.nodes.length + 1); // one more column for "none"
@@ -144,16 +156,22 @@ function Workbench({ p, codeHtml, locked }: Props & { p: Pattern }) {
         }
         else if (v.kind === "array" || v.kind === "bars") {
           n = Math.max(n, v.kind === "array" ? v.cells.length : v.bars.length);
+          if (v.kind === "array") {
+            n = Math.max(n, v.cols ?? 0);
+            if (v.label && !labelled.includes(v.id)) labelled.push(v.id);
+            for (const c of v.cells) val = Math.max(val, String(c.v).length);
+          }
           const ids = (seen[v.id] ??= []);
           for (const q of v.pointers) if (!ids.includes(q.id)) ids.push(q.id);
           if (v.kind === "array" && v.window && !window.includes(v.id)) window.push(v.id);
         }
       }
     }
-    // Pointers alternate below and above the cells and keep their side.
+    // Pointers alternate below and above the cells and keep their side. A lone one goes above, so the room
+    // kept for it is no hole in the picture while it has no place yet (under a label, that room is better below).
     const top: Record<string, string[]> = {};
-    for (const id of Object.keys(seen)) top[id] = seen[id].filter((_, k) => k % 2 === 1);
-    return { top, seen, wide, window, maps, calls, callLen, callFull, n: Math.max(1, n || deep), vars: trace.steps[0].vars?.map((v) => v.name) ?? [] };
+    for (const id of Object.keys(seen)) top[id] = seen[id].filter((_, k) => k % 2 === 1 || (seen[id].length === 1 && !labelled.includes(id)));
+    return { top, seen, wide, window, maps, mapLen, tall, val, calls, callLen, callFull, n: Math.max(1, n || deep), vars: trace.steps[0].vars?.map((v) => v.name) ?? [] };
   }, [trace]);
 
   useEffect(() => {
@@ -189,7 +207,7 @@ function Workbench({ p, codeHtml, locked }: Props & { p: Pattern }) {
       // On a pattern's own page: fit the screen the reader arrives on, below the title. When even
       // the smallest box can't, and in posts, fit the whole screen once scrolled to.
       const top = root.closest(".vz-one") ? at.top + window.scrollY : Infinity;
-      const room = screenH - rest - 8 - (screenH - rest - 8 - top >= CODE_MIN ? top : stuck);
+      const room = screenH - rest - 10 - (screenH - rest - 10 - top >= CODE_MIN ? top : stuck);
       const next = Math.round(Math.max(CODE_MIN, Math.min(room, screenH * 0.4)));
       setCodeMax((c) => (c !== null && Math.abs(c - next) <= 1 ? c : next));
     };
@@ -292,7 +310,7 @@ function Workbench({ p, codeHtml, locked }: Props & { p: Pattern }) {
         tabIndex={0}
         onKeyDown={onKey}
         data-panel={panel}
-        style={vars({ "--n": shape.n, "--vz-dur": `${Math.round(Math.min(520, 520 / speed))}ms` })}
+        style={vars({ "--n": shape.n, "--tall": shape.tall, "--val": shape.val, "--vz-dur": `${Math.round(Math.min(520, 520 / speed))}ms` })}
       >
         {/* Phones: the input in one line. Tapping it (or its pencil) opens the form in place of the player. */}
         <div className="vz-summary">
@@ -398,7 +416,7 @@ function Workbench({ p, codeHtml, locked }: Props & { p: Pattern }) {
                 ) : v.kind === "tree" ? (
                   <TreeView key={v.id} view={v} />
                 ) : v.kind === "map" ? (
-                  <MapView key={v.id} view={v} all={shape.maps[v.id] ?? []} />
+                  <MapView key={v.id} view={v} all={shape.maps[v.id] ?? []} lens={shape.mapLen[v.id] ?? {}} />
                 ) : v.kind === "bars" ? (
                   <BarsView key={v.id} view={v} />
                 ) : v.kind === "grid" ? (
@@ -411,7 +429,7 @@ function Workbench({ p, codeHtml, locked }: Props & { p: Pattern }) {
               )}
             </div>
             {shape.vars.length > 0 && (
-              <div className="vz-vars">
+              <div className="vz-vars" style={vars({ "--k": shape.vars.length, "--fit": shape.vars.length === 3 ? 3 : Math.min(shape.vars.length, 2), "--per": Math.ceil(shape.vars.length / 2), "--len": Math.max(...shape.vars.map((name) => name.length + (shape.wide[name] ?? 1))) })}>
                 {shape.vars.map((name) => {
                   const v = step.vars?.find((x) => x.name === name)?.value ?? "";
                   return (

@@ -28,7 +28,7 @@ function* run(input: Input): Generator<Step, Answer, void> {
       line,
       say,
       [
-        arr("nums", tiles(nums), (i) => (i === at ? "gold" : query && (i < left || i > right) ? "dim" : "plain"), [], { window: query ? { lo: left, hi: right } : { lo: 0, hi: -1 }, label: "nums" }),
+        arr("nums", tiles(nums), (i) => (i === at ? "gold" : query && (i < left || i > right) ? "dim" : "plain"), [], { window: query ? { lo: left, hi: right } : { lo: 0, hi: -1 }, label: "nums", cols: prefix.length }),
         arr("prefix", tiles(prefix), (i) => (i === gold ? "gold" : i === steel ? "steel" : i > filled ? "dim" : "plain"), [], { label: "prefix · sums before each index" }),
       ],
       { left, right, sum: total },

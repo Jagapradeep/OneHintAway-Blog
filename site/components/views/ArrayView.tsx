@@ -1,7 +1,7 @@
 // Draws one array view (schema v2): pointers above, the cells with an optional
 // window frame, the index row, pointers below. Rows of the player's .vz-grid.
-import type { ArrayView as ArrayViewData } from "@/visualizer/schema.ts";
-import { vars } from "./vars.ts";
+import type { ArrayView as ArrayViewData, Pointer } from "@/visualizer/schema.ts";
+import { apart, vars } from "./vars.ts";
 
 interface Props {
   view: ArrayViewData;
@@ -19,15 +19,24 @@ export function ArrayView({ view, top, hasWindow, bottom }: Props) {
   // Drawn in id order, whatever their positions: a cell that moves keeps its
   // element and its place in the DOM, so CSS can slide it to the new position.
   const cells = view.cells.map((c, at) => ({ c, at })).sort((a, b) => (a.c.id < b.c.id ? -1 : a.c.id > b.c.id ? 1 : 0));
+  // Two pointers on one cell and one side share the place: the first says both names.
+  const mates = (ptr: Pointer) => view.pointers.filter((q) => top.includes(q.id) === top.includes(ptr.id));
+  const nameOf = (ptr: Pointer) => {
+    const here = mates(ptr).filter((q) => q.at === ptr.at);
+    return here[0].id === ptr.id ? here.map((q) => q.label).join(" ") : "";
+  };
+  // Two on neighbouring cells: where cells are narrow, their names move apart a little.
+  const ptrClass = (ptr: Pointer) => `vz-ptr${apart(ptr, mates(ptr))}`;
   return (
     <>
       {view.label && <div className="vz-stack-label">{view.label}</div>}
+      <div className="vz-row" style={vars({ "--m": view.cols ?? view.cells.length })}>
       {top.length > 0 && (
         <div className="vz-ptrs vz-ptrs-top">
           {view.pointers.map((ptr) =>
             top.includes(ptr.id) ? (
-              <div key={ptr.id} className="vz-ptr" style={vars({ "--at": ptr.at })}>
-                <span>{ptr.label}</span>
+              <div key={ptr.id} className={ptrClass(ptr)} style={vars({ "--at": ptr.at })}>
+                <span>{nameOf(ptr)}</span>
                 <i />
               </div>
             ) : null,
@@ -54,13 +63,14 @@ export function ArrayView({ view, top, hasWindow, bottom }: Props) {
       {bottom && <div className="vz-ptrs vz-ptrs-bottom">
         {view.pointers.map((ptr) =>
           !top.includes(ptr.id) ? (
-            <div key={ptr.id} className="vz-ptr" style={vars({ "--at": ptr.at })}>
+            <div key={ptr.id} className={ptrClass(ptr)} style={vars({ "--at": ptr.at })}>
               <i />
-              <span>{ptr.label}</span>
+              <span>{nameOf(ptr)}</span>
             </div>
           ) : null,
         )}
       </div>}
+      </div>
     </>
   );
 }

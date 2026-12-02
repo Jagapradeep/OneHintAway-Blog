@@ -1,23 +1,18 @@
 package com.onehintaway.api.accounts;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
-import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 
+import com.onehintaway.api.accounts.LoginCodeRepository.LiveCode;
+import com.onehintaway.api.common.ApiException;
+import com.onehintaway.api.common.Emails;
+import com.onehintaway.api.common.Tokens;
 import com.onehintaway.api.config.AppProperties;
-import com.onehintaway.api.subscribers.MailSender;
+import com.onehintaway.api.mail.MailSender;
 
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,11 +25,14 @@ import org.springframework.transaction.annotation.Transactional;
  * Session tokens are 32 random bytes, stored as their SHA-256 only, so a copy of the
  * database can't be used to sign in. Everything lives in Postgres, so it works the same
  * on every API replica.
+ *
+ * <p>SQL lives in {@link LoginCodeRepository} and {@link SessionRepository}; this class holds
+ * the rules (limits, lifetimes, which failures look alike).
  */
 @Service
 public class AccountService {
 
-	/** How long an emailed link works. */
+	/** How long an emailed code works. */
 	static final Duration CODE_LIFE = Duration.ofMinutes(15);
 
 	/** Wrong tries a code survives: five guesses out of a million. */
@@ -46,7 +44,7 @@ public class AccountService {
 	/** A session's end date is pushed out at most once in this time, to save writes. */
 	private static final Duration RENEW_AFTER = Duration.ofDays(1);
 
-	/** Deleting the account needs a session that began this recently (a fresh emailed link). */
+	/** Deleting the account needs a session that began this recently (a fresh emailed code). */
 	static final Duration FRESH = Duration.ofMinutes(15);
 
 	public enum Purpose {
@@ -59,7 +57,7 @@ public class AccountService {
 	public record Session(String tokenHash, long userId, String email, Instant createdAt, boolean renewed) {
 	}
 
-	/** What a used link gives back: the new session's cookie value, and what the link was for. */
+	/** What a used code gives back: the new session's cookie value, and what the code was for. */
 	public record SignedIn(String sessionToken, String email, Purpose purpose) {
 	}
 
@@ -79,21 +77,51 @@ public class AccountService {
 	public record Attempt(Outcome outcome, SignedIn signedIn) {
 	}
 
-	private final JdbcClient jdbc;
+	private final LoginCodeRepository codes;
+
+	private final SessionRepository sessions;
 
 	private final MailSender mail;
+
+	private final HumanCheck human;
 
 	private final Clock clock;
 
 	private final int codesPerEmailPerHour;
 
-	private final SecureRandom random = new SecureRandom();
-
-	AccountService(JdbcClient jdbc, MailSender mail, Clock clock, AppProperties props) {
-		this.jdbc = jdbc;
+	AccountService(LoginCodeRepository codes, SessionRepository sessions, MailSender mail, HumanCheck human,
+			Clock clock, AppProperties props) {
+		this.codes = codes;
+		this.sessions = sessions;
 		this.mail = mail;
+		this.human = human;
 		this.clock = clock;
 		this.codesPerEmailPerHour = props.rate().linkPerEmailPerHour();
+	}
+
+	/**
+	 * The sign-in form: emails a code once the Turnstile check passes, so a script can't make
+	 * the API send emails by the thousand.
+	 * @throws ApiException.BadRequest when no address was given
+	 * @throws ApiException.Forbidden when the person check failed
+	 */
+	public void requestSignInCode(String email, String turnstileToken, String ip) {
+		if (email == null || email.isBlank()) {
+			throw new ApiException.BadRequest("An email address is needed");
+		}
+		if (!this.human.passed(turnstileToken, ip)) {
+			throw new ApiException.Forbidden("The check that you are a person didn't pass");
+		}
+		sendCode(email, Purpose.SIGN_IN);
+	}
+
+	/**
+	 * The code that allows deleting the account. It goes only to the signed-in reader's own
+	 * address, so it can't be used to send alarming email to others; no person check, since it
+	 * already takes a session.
+	 */
+	public void requestDeleteCode(Session session) {
+		sendCode(session.email(), Purpose.DELETE_ACCOUNT);
 	}
 
 	/**
@@ -109,44 +137,29 @@ public class AccountService {
 	 * again, so it doesn't count against the hourly limit.
 	 */
 	public void sendCode(String rawEmail, Purpose purpose) {
-		String email = normalise(rawEmail);
+		String email = Emails.normalise(rawEmail);
 		Instant now = this.clock.instant();
 		// Housekeeping: codes and sessions that ended more than a day ago.
-		Timestamp dayAgo = Timestamp.from(now.minus(Duration.ofDays(1)));
-		this.jdbc.sql("delete from login_tokens where expires_at < :t").param("t", dayAgo).update();
-		this.jdbc.sql("delete from sessions where expires_at < :t").param("t", dayAgo).update();
+		Instant dayAgo = now.minus(Duration.ofDays(1));
+		this.codes.deleteExpiredBefore(dayAgo);
+		this.sessions.deleteExpiredBefore(dayAgo);
 
-		int recent = this.jdbc.sql("select count(*) from login_tokens where email = :email and created_at > :since")
-			.param("email", email)
-			.param("since", Timestamp.from(now.minus(Duration.ofHours(1))))
-			.query(Integer.class)
-			.single();
-		if (recent >= this.codesPerEmailPerHour) {
+		if (this.codes.countCreatedSince(email, now.minus(Duration.ofHours(1))) >= this.codesPerEmailPerHour) {
 			return;
 		}
 		// Two codes for one address can come out equal (one in a million): draw again.
 		String code;
 		String hash;
 		do {
-			code = "%06d".formatted(this.random.nextInt(1_000_000));
+			code = "%06d".formatted(Tokens.randomInt(1_000_000));
 			hash = codeHash(email, code);
 		}
-		while (this.jdbc.sql("""
-				insert into login_tokens (token_hash, email, purpose, created_at, expires_at)
-				values (:hash, :email, :purpose, :now, :expires)
-				on conflict (token_hash) do nothing
-				""")
-			.param("hash", hash)
-			.param("email", email)
-			.param("purpose", purpose.name())
-			.param("now", Timestamp.from(now))
-			.param("expires", Timestamp.from(now.plus(CODE_LIFE)))
-			.update() == 0);
+		while (!this.codes.insert(hash, email, purpose, now, now.plus(CODE_LIFE)));
 		try {
 			this.mail.sendSignInCode(email, code, purpose == Purpose.DELETE_ACCOUNT);
 		}
 		catch (RuntimeException ex) {
-			this.jdbc.sql("delete from login_tokens where token_hash = :hash").param("hash", hash).update();
+			this.codes.delete(hash);
 			throw ex;
 		}
 	}
@@ -164,56 +177,38 @@ public class AccountService {
 	 */
 	@Transactional
 	public Attempt exchange(String rawEmail, String code) {
-		String email = normalise(rawEmail);
+		String email = Emails.normalise(rawEmail);
 		Instant now = this.clock.instant();
-		Timestamp ts = Timestamp.from(now);
-		// Ordered, so two requests for the same address take the locks in the same order
-		// (an address has at most a few live codes) and can never deadlock.
-		List<LiveCode> live = this.jdbc.sql("""
-				select token_hash, purpose, attempts from login_tokens
-				where email = :email and used_at is null and expires_at > :now
-				order by token_hash
-				for update
-				""")
-			.param("email", email)
-			.param("now", ts)
-			.query((rs, n) -> new LiveCode(rs.getString("token_hash"), Purpose.valueOf(rs.getString("purpose")),
-					rs.getInt("attempts")))
-			.list();
-		List<LiveCode> usable = live.stream().filter((c) -> c.attempts() < MAX_ATTEMPTS).toList();
+		List<LiveCode> usable = this.codes.lockLive(email, now)
+			.stream()
+			.filter((c) -> c.attempts() < MAX_ATTEMPTS)
+			.toList();
 		if (usable.isEmpty()) {
 			return new Attempt(Outcome.NO_LIVE_CODE, null);
 		}
 		String hash = codeHash(email, code);
 		Optional<LiveCode> match = usable.stream().filter((c) -> c.tokenHash().equals(hash)).findFirst();
 		if (match.isEmpty()) {
-			this.jdbc.sql("""
-					update login_tokens set attempts = attempts + 1
-					where email = :email and used_at is null and expires_at > :now and attempts < :max
-					""").param("email", email).param("now", ts).param("max", MAX_ATTEMPTS).update();
+			this.codes.countWrongTry(email, now, MAX_ATTEMPTS);
 			return new Attempt(Outcome.WRONG, null);
 		}
-		this.jdbc.sql("update login_tokens set used_at = :now where token_hash = :hash")
-			.param("now", ts)
-			.param("hash", hash)
-			.update();
-		// First sign-in creates the account; later ones only note the time.
-		long userId = this.jdbc.sql("""
-				insert into users (email, created_at, last_sign_in_at) values (:email, :now, :now)
-				on conflict (email) do update set last_sign_in_at = excluded.last_sign_in_at
-				returning id
-				""").param("email", email).param("now", ts).query(Long.class).single();
-		String sessionToken = newToken();
-		this.jdbc.sql("""
-				insert into sessions (token_hash, user_id, created_at, last_used_at, expires_at)
-				values (:hash, :user, :now, :now, :expires)
-				""")
-			.param("hash", sha256(sessionToken))
-			.param("user", userId)
-			.param("now", ts)
-			.param("expires", Timestamp.from(now.plus(SESSION_LIFE)))
-			.update();
+		this.codes.markUsed(hash, now);
+		long userId = this.sessions.upsertUser(email, now);
+		String sessionToken = Tokens.newToken();
+		this.sessions.insert(Tokens.sha256(sessionToken), userId, now, now.plus(SESSION_LIFE));
 		return new Attempt(Outcome.SIGNED_IN, new SignedIn(sessionToken, email, match.get().purpose()));
+	}
+
+	/**
+	 * The session for a typed code, or 410 with one message for every kind of failure.
+	 * @throws ApiException.Gone when the code is wrong, expired, used or dead
+	 */
+	public SignedIn signIn(String email, String code) {
+		SignedIn signedIn = exchange(email, code).signedIn();
+		if (signedIn == null) {
+			throw new ApiException.Gone("This code is wrong, expired or already used");
+		}
+		return signedIn;
 	}
 
 	/** Finds the session for a cookie value, and pushes its end date out when it is due. */
@@ -223,78 +218,49 @@ public class AccountService {
 			return Optional.empty();
 		}
 		Instant now = this.clock.instant();
-		String hash = sha256(sessionToken);
-		Optional<Session> found = this.jdbc.sql("""
-				select s.user_id, u.email, s.created_at, s.last_used_at
-				from sessions s join users u on u.id = s.user_id
-				where s.token_hash = :hash and s.expires_at > :now
-				""")
-			.param("hash", hash)
-			.param("now", Timestamp.from(now))
-			.query((rs, n) -> new Session(hash, rs.getLong("user_id"), rs.getString("email"),
-					rs.getTimestamp("created_at").toInstant(),
-					rs.getTimestamp("last_used_at").toInstant().isBefore(now.minus(RENEW_AFTER))))
-			.optional();
+		String hash = Tokens.sha256(sessionToken);
+		Optional<Session> found = this.sessions.findLive(hash, now)
+			.map((row) -> new Session(hash, row.userId(), row.email(), row.createdAt(),
+					row.lastUsedAt().isBefore(now.minus(RENEW_AFTER))));
 		if (found.isPresent() && found.get().renewed()) {
-			this.jdbc.sql("update sessions set last_used_at = :now, expires_at = :expires where token_hash = :hash")
-				.param("now", Timestamp.from(now))
-				.param("expires", Timestamp.from(now.plus(SESSION_LIFE)))
-				.param("hash", hash)
-				.update();
+			this.sessions.renew(hash, now, now.plus(SESSION_LIFE));
 		}
 		return found;
 	}
 
 	/** Signs this browser out. */
 	public void signOut(Session session) {
-		this.jdbc.sql("delete from sessions where token_hash = :hash").param("hash", session.tokenHash()).update();
+		this.sessions.delete(session.tokenHash());
 	}
 
 	/** Signs every browser out, this one included. */
 	public void signOutEverywhere(Session session) {
-		this.jdbc.sql("delete from sessions where user_id = :user").param("user", session.userId()).update();
+		this.sessions.deleteAllFor(session.userId());
 	}
 
-	/** True when the session began with a link used in the last few minutes. */
+	/** True when the session began with a code used in the last few minutes. */
 	public boolean isFresh(Session session) {
 		return session.createdAt().isAfter(this.clock.instant().minus(FRESH));
 	}
 
-	/** Removes the user; sessions and progress go with it (foreign keys), and so do unused links. */
+	/**
+	 * Removes the user; sessions and progress go with it (foreign keys), and so do unused codes.
+	 * Only for a fresh session (right after a delete code): a browser left signed in on a shared
+	 * computer can't be used to delete the account.
+	 * @throws ApiException.Forbidden when the session is not fresh
+	 */
 	@Transactional
 	public void deleteAccount(Session session) {
-		this.jdbc.sql("delete from login_tokens where email = :email").param("email", session.email()).update();
-		this.jdbc.sql("delete from users where id = :user").param("user", session.userId()).update();
-	}
-
-	private record LiveCode(String tokenHash, Purpose purpose, int attempts) {
-	}
-
-	static String normalise(String email) {
-		return email.strip().toLowerCase(Locale.ROOT);
-	}
-
-	/** 32 random bytes as 43 URL-safe characters. */
-	private String newToken() {
-		byte[] bytes = new byte[32];
-		this.random.nextBytes(bytes);
-		return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+		if (!isFresh(session)) {
+			throw new ApiException.Forbidden("Ask for a delete code and enter it first");
+		}
+		this.codes.deleteAllFor(session.email());
+		this.sessions.deleteUser(session.userId());
 	}
 
 	/** A code is stored tied to its address, so the same six digits for two readers are two rows. */
 	private static String codeHash(String email, String code) {
-		return sha256(email + ":" + code);
-	}
-
-	/** Plain SHA-256 is enough for session tokens: 256 random bits, nothing to guess. */
-	static String sha256(String token) {
-		try {
-			return HexFormat.of()
-				.formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
-		}
-		catch (NoSuchAlgorithmException ex) {
-			throw new IllegalStateException(ex);
-		}
+		return Tokens.sha256(email + ":" + code);
 	}
 
 }

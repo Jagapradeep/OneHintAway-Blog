@@ -11,5 +11,25 @@
     "logs": {
       "enabled": false
     }
+  },
+  // Staging: a second Worker, "onehintaway-staging", built by Workers Builds from the staging
+  // branch with the deploy command `npx wrangler deploy --env staging` (deploy/README.md, "Staging").
+  // Its own custom domain, staging.onehintaway.com, is added in the dashboard; no workers.dev address.
+  "env": {
+    "staging": {
+      "name": "onehintaway-staging",
+      "workers_dev": false,
+      "preview_urls": false,
+      "assets": {
+        "directory": "./out",
+        "not_found_handling": "404-page",
+        "html_handling": "auto-trailing-slash"
+      },
+      "observability": {
+        "logs": {
+          "enabled": false
+        }
+      }
+    }
   }
 }

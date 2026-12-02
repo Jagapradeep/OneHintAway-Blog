@@ -30,10 +30,14 @@ spec:
   # Keep 5 old versions so `helm rollback` / `kubectl rollout undo` have somewhere to go.
   revisionHistoryLimit: 5
   strategy:
+    {{- if eq .Values.api.strategy "Recreate" }}
+    type: Recreate                # stop the old pod, then start the new one (staging's quota)
+    {{- else }}
     type: RollingUpdate
     rollingUpdate:
       maxUnavailable: 0           # never fewer than the wanted number of ready pods
       maxSurge: 1                 # one extra pod at a time
+    {{- end }}
   selector:
     matchLabels:
       app.kubernetes.io/name: api
@@ -44,6 +48,9 @@ spec:
       annotations:
         checksum/config: {{ .Values.api | toJson | sha256sum }}
     spec:
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -74,6 +81,14 @@ spec:
             # passed the check. Missing = no check.
             - name: TURNSTILE_SECRET_KEY
               valueFrom: { secretKeyRef: { name: {{ .Values.secretName }}, key: TURNSTILE_SECRET_KEY, optional: true } }
+            {{- with .Values.api.javaToolOptions }}
+            - name: JAVA_TOOL_OPTIONS
+              value: {{ . | quote }}
+            {{- end }}
+            {{- range .Values.api.extraEnv }}
+            - name: {{ .name }}
+              value: {{ .value | quote }}
+            {{- end }}
           # startup: give the JVM up to 150 s to boot before the other two probes count.
           startupProbe:
             httpGet: { path: /actuator/health/liveness, port: http }

@@ -22,6 +22,11 @@ export const UMAMI_WEBSITE_ID = process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID ?? "";
 // The live site's address, used for absolute URLs (sitemap, robots.txt). No trailing slash.
 export const SITE_URL = "https://onehintaway.com";
 
+// NEXT_PUBLIC_SITE_ENV=staging: the build for staging.onehintaway.com. It looks and works exactly
+// like production; only search engines are told to stay away (robots.txt, a noindex meta tag and
+// an X-Robots-Tag header). Never set on the production Worker.
+export const STAGING = process.env.NEXT_PUBLIC_SITE_ENV === "staging";
+
 // localStorage key meaning "this browser has signed in before" (see lib/account.ts).
 export const ACCOUNT_FLAG = "ohw.account";
 

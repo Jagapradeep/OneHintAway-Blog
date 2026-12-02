@@ -70,7 +70,7 @@ All of this runs in `npm run check-viz`, which runs before every build (`prebuil
 | `site/visualizer/access.ts` | free / paid tiers, and `canPlay()`: the sign-in gate |
 | `site/scripts/check-visualizer.mjs` | the build check (Node runs the TypeScript directly with `--experimental-strip-types`) |
 | `post-kit/viz/<id>/ref.py`, `post-kit/tools/viz_fixtures.py` | the Python brute force that writes the fixtures |
-| `site/components/VisualizerPlayer.tsx`, `views/*.tsx` | the player: play, step, scrub, keyboard; one component per view kind (`CallsView.tsx` is the call stack beside the picture) |
+| `site/components/visualizer/VisualizerPlayer.tsx`, `views/*.tsx` | the player: play, step, scrub, keyboard; one component per view kind (`CallsView.tsx` is the call stack beside the picture) |
 
 **How the player draws motion.** Each cell has a stable `id`. When a step swaps two cells, the
 player keeps the DOM order fixed and moves cells with
@@ -78,7 +78,7 @@ player keeps the DOM order fixed and moves cells with
 Transforms and opacity are cheap for the browser to animate, even on phones.
 
 **How one layout fits every screen.** The player measures the box it stands in, not the screen:
-`.vz-box` is a CSS container (`container: vzbox / inline-size`) and `@container` rules move the same
+The player's `.box` (in `visualizer.module.css`) is a CSS container (`container: vzbox / inline-size`) and `@container` rules move the same
 five parts (input, canvas, code, caption, transport) from one column to two. So the player also works
 in the narrow column of a post. Its height follows the screen (`100svh`), so one screen holds it.
 `prefers-reduced-motion` switches the motion off.

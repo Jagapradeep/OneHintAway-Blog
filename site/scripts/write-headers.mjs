@@ -83,6 +83,8 @@ const headers = {
   "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), fullscreen=(self)",
   // A page opened from here can't reach back into this tab, and the other way round.
   "Cross-Origin-Opener-Policy": "same-origin",
+  // Staging (NEXT_PUBLIC_SITE_ENV=staging): every file, not only pages, is kept out of search.
+  ...(process.env.NEXT_PUBLIC_SITE_ENV === "staging" ? { "X-Robots-Tag": "noindex, nofollow" } : {}),
 };
 
 const out = path.join(root, "out");

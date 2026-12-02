@@ -1,7 +1,6 @@
 package com.onehintaway.api.accounts;
 
 import com.onehintaway.api.accounts.AccountService.Purpose;
-import com.onehintaway.api.accounts.AccountService.Session;
 import com.onehintaway.api.accounts.AccountService.SignedIn;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -19,14 +18,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Register and sign in (one flow), sign out, and delete the account.
  *
- * <p>There is no GET that signs anyone in. The emailed link opens a page on the site;
- * only that page's button POSTs the token here. Mail scanners and link previewers open
- * links with GET, so they can neither use the link up nor sign anyone in.
+ * <p>There is no GET that signs anyone in: the reader types the emailed 6-digit code into
+ * the site, which POSTs it here. The email holds no link, so mail scanners and link
+ * previewers can neither use a code up nor sign anyone in.
  */
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -36,12 +34,9 @@ class AuthController {
 
 	private final SessionCookie cookie;
 
-	private final HumanCheck human;
-
-	AuthController(AccountService accounts, SessionCookie cookie, HumanCheck human) {
+	AuthController(AccountService accounts, SessionCookie cookie) {
 		this.accounts = accounts;
 		this.cookie = cookie;
-		this.human = human;
 	}
 
 	/**
@@ -62,37 +57,26 @@ class AuthController {
 	}
 
 	/**
-	 * Always 202 for a well-formed address, known or not. The delete code goes only to the
-	 * signed-in reader's own address, so it can't be used to send alarming email to others.
-	 *
-	 * <p>A sign-in code is only emailed after the Turnstile check passes (403 otherwise), so a
-	 * script can't make the API send emails by the thousand. The delete code doesn't need it:
-	 * it already takes a signed-in session.
+	 * Always 202 for a well-formed address, known or not. {@code purpose: "delete"} asks for the
+	 * code that allows deleting the account, which needs a session; a sign-in code needs the
+	 * Turnstile check (403 otherwise). Rules in {@link AccountService}.
 	 */
 	@PostMapping("/code")
 	@ResponseStatus(HttpStatus.ACCEPTED)
 	void code(@RequestBody @Valid CodeRequest body, HttpServletRequest request, HttpServletResponse response) {
 		if (body.purpose() != null) {
-			this.accounts.sendCode(this.cookie.require(request, response).email(), Purpose.DELETE_ACCOUNT);
-			return;
+			this.accounts.requestDeleteCode(this.cookie.require(request, response));
 		}
-		if (body.email() == null || body.email().isBlank()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An email address is needed");
+		else {
+			this.accounts.requestSignInCode(body.email(), body.turnstile(), request.getRemoteAddr());
 		}
-		if (!this.human.passed(body.turnstile(), request.getRemoteAddr())) {
-			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "The check that you are a person didn't pass");
-		}
-		this.accounts.sendCode(body.email(), Purpose.SIGN_IN);
 	}
 
-	/** Trades an emailed code for a session cookie. One answer for wrong, expired, used and dead codes. */
+	/** Trades an emailed code for a session cookie. One answer (410) for wrong, expired, used and dead codes. */
 	@PostMapping("/session")
 	SignedInAnswer exchange(@RequestBody @Valid CodeAnswer body, HttpServletResponse response) {
 		response.setHeader("Cache-Control", "no-store");
-		SignedIn signedIn = this.accounts.exchange(body.email(), body.code()).signedIn();
-		if (signedIn == null) {
-			throw new ResponseStatusException(HttpStatus.GONE, "This code is wrong, expired or already used");
-		}
+		SignedIn signedIn = this.accounts.signIn(body.email(), body.code());
 		this.cookie.set(response, signedIn.sessionToken());
 		return new SignedInAnswer(signedIn.email(), signedIn.purpose() == Purpose.DELETE_ACCOUNT ? "delete" : "sign-in");
 	}
@@ -119,17 +103,12 @@ class AuthController {
 
 	/**
 	 * Removes the user, every session and all progress. Only for a session that began in
-	 * the last few minutes, that is, right after a fresh emailed link: a browser left
-	 * signed in on a shared computer can't be used to delete the account.
+	 * the last few minutes, that is, right after a delete code (403 otherwise).
 	 */
 	@DeleteMapping("/account")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void deleteAccount(HttpServletRequest request, HttpServletResponse response) {
-		Session session = this.cookie.require(request, response);
-		if (!this.accounts.isFresh(session)) {
-			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Open a fresh sign-in link first");
-		}
-		this.accounts.deleteAccount(session);
+		this.accounts.deleteAccount(this.cookie.require(request, response));
 		this.cookie.clear(response);
 	}
 

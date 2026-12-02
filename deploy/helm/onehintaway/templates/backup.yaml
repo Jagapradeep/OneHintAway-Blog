@@ -75,7 +75,14 @@ spec:
                   valueFrom: { secretKeyRef: { name: onehintaway-backup, key: R2_BUCKET } }
                 - name: AWS_DEFAULT_REGION
                   value: auto
+                # The CLI keeps a small cache under $HOME; the non-root user below has no home of its own.
+                - name: HOME
+                  value: /tmp
+              # The aws-cli image runs as root by default; nothing here needs it.
               securityContext:
+                runAsNonRoot: true
+                runAsUser: 10001
+                runAsGroup: 10001
                 allowPrivilegeEscalation: false
                 capabilities: { drop: ["ALL"] }
               resources:

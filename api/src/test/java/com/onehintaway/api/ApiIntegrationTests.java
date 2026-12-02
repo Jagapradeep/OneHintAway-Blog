@@ -2,7 +2,8 @@ package com.onehintaway.api;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-import com.onehintaway.api.subscribers.MailSender;
+import com.onehintaway.api.common.ApiException;
+import com.onehintaway.api.mail.MailSender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -23,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -235,6 +237,14 @@ class ApiIntegrationTests {
 		this.mvc.perform(get("/api/v1/subscribers/confirm").param("token", "made-up"))
 			.andExpect(status().isSeeOther())
 			.andExpect(redirectedUrl(SITE + "/subscribed/expired/"));
+		assertThat(count("subscribers")).isZero();
+	}
+
+	@Test
+	void aSignUpWhoseEmailCannotBeSentLeavesNothingBehind() throws Exception {
+		doThrow(new ApiException.Unavailable("Could not send the email")).when(this.mail).sendConfirmation(any(), any());
+		subscribe("reader@example.com", this.address).andExpect(status().isServiceUnavailable())
+			.andExpect(jsonPath("$.status").value(503));
 		assertThat(count("subscribers")).isZero();
 	}
 

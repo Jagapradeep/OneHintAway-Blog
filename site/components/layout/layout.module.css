@@ -1,0 +1,142 @@
+/* Header, footer, nav, theme switch, Back button, brand. A CSS Module: its class names are local to the components that import it.
+   Tokens (var(--gold) …) and shared classes from app/globals.css are written :global(.name). */
+/* ---------- Layout ---------- */
+.siteHeader, .siteMain, .siteFooter {
+  width: 100%; max-width: var(--page-max); margin: 0 auto;
+  padding-left: max(var(--gutter), env(safe-area-inset-left)); padding-right: max(var(--gutter), env(safe-area-inset-right));
+}
+/* Header and footer span the wide shell; the reading column stays narrow except on wide pages. */
+.siteHeader, .siteFooter { max-width: var(--shell-max); }
+.siteMain:has(:global(.page-wide)), .siteMain:has([data-page="visualize"]) { max-width: var(--shell-max); }
+@media (min-width: 1280px) {
+  .siteMain:has(> [data-page="post"]) { max-width: min(calc(100vw - 160px), 1200px); }
+}
+@media (min-width: 1600px) {
+  .siteMain:has(> [data-page="post"]) { max-width: var(--shell-max); }
+}
+.siteMain { flex: 1; padding-top: 24px; padding-bottom: 64px; }
+.siteMain:focus { outline: none; }
+
+.skipLink {
+  position: absolute; left: 12px; top: -60px; z-index: 200; padding: 8px 16px; border-radius: 999px;
+  background: var(--card-top); border: 1.5px solid var(--accent-border); color: var(--text); font-weight: 700;
+}
+.skipLink:focus { top: 12px; }
+
+/* Sticky header with a frosted background, full width so content never shows beside it. */
+.siteHeaderWrap {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--header-bg); border-bottom: 1px solid var(--border);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
+}
+.siteHeader {
+  display: grid; grid-template-columns: 1fr auto auto; grid-template-areas: "brand nav theme";
+  align-items: center; gap: 8px 12px; min-height: var(--header-h);
+  padding-top: 14px; padding-bottom: 14px;
+}
+.siteHeader .brand { grid-area: brand; justify-self: start; }
+.siteNav { grid-area: nav; }
+.themeToggle { grid-area: theme; }
+.brand {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-family: var(--mono); font-weight: 600; font-size: 0.85rem; letter-spacing: 0.18em;
+  color: var(--text); text-decoration: none;
+}
+@media (hover: hover) { .brand:hover { color: var(--text); } }
+/* The logo keeps its own fixed colours in both themes (components/BrandMark.tsx). */
+.brandMark { flex: none; width: 26px; height: 26px; }
+.siteNav { display: flex; gap: 4px; min-width: 0; }
+.siteNav a {
+  padding: 6px 12px; border-radius: 999px; text-decoration: none; border: 1.5px solid transparent;
+  color: var(--text-2); font-weight: 600; font-size: 0.95rem; white-space: nowrap;
+}
+@media (hover: hover) { .siteNav a:hover { color: var(--text); background: var(--card-top); } }
+.siteNav a[aria-current="page"] { color: var(--gold-light); border-color: var(--copy-border); background: var(--active-bg); }
+
+.siteFooterWrap { border-top: 1px solid var(--border); }
+.siteFooter {
+  display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 24px 32px;
+  padding-top: 36px; padding-bottom: 40px;
+  color: var(--muted); font-size: 0.95rem;
+}
+.footerBrand p { margin: 12px 0 0; max-width: 40ch; }
+.footerHeading {
+  margin: 0 0 4px; font-family: var(--mono); font-size: 0.75rem; font-weight: 600;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--steel);
+}
+.footerLinks { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.footerLinks a { color: var(--text-2); text-decoration: none; font-weight: 600; }
+@media (hover: hover) { .footerLinks a:hover { color: var(--gold); } }
+
+/* Instagram, YouTube and email icons (components/SocialIcon.tsx): the colour of the text around them, in round
+   buttons like the theme switch. The handle is the same on both, so it is written once. */
+.socialIcon { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.socialIconSolid { fill: currentColor; stroke-width: 1.2; }
+.socialRow { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-weight: 600; white-space: nowrap; }
+.footerFollow { gap: 10px; }
+.footerFollow .footerHeading { margin-bottom: 0; }
+.socialLink {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  border: 1.5px solid var(--border-strong); border-radius: 50%; background: var(--card-top);
+}
+@media (hover: hover) { .socialLink:hover, .socialRow:hover > span.socialLink { color: var(--gold); border-color: var(--accent-border); } }
+
+/* Light / dark switch: shows the sun in dark mode (switch to light) and the moon in light mode. */
+.themeToggle {
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border: 1.5px solid var(--border-strong); border-radius: 50%; background: var(--card-top);
+  color: var(--text-2); cursor: pointer;
+}
+@media (hover: hover) { .themeToggle:hover { color: var(--gold); border-color: var(--accent-border); } }
+.themeToggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.themeToggle .iconMoon { display: none; }
+:root[data-theme="light"] .themeToggle .iconSun { display: none; }
+:root[data-theme="light"] .themeToggle .iconMoon { display: block; }
+
+/* Back button (top of every page except home) */
+.backButton {
+  display: inline-flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 6px 14px 6px 10px;
+  border: 1.5px solid var(--border-strong); border-radius: 999px; background: var(--card-top);
+  font-family: var(--body); font-weight: 600; font-size: 0.95rem; color: var(--text-2); cursor: pointer;
+}
+@media (hover: hover) { .backButton:hover { color: var(--gold); border-color: var(--accent-border); } }
+@media (max-width: 767px) {
+  .siteFooter { grid-template-columns: 1fr auto; }
+  .footerBrand { grid-column: 1 / -1; }
+}
+@media (max-width: 389px) { .footerFollow { grid-column: 1 / -1; } }
+@media (max-width: 640px) {
+  .siteHeaderWrap { position: static; }
+  .siteHeader { grid-template-columns: 1fr auto; grid-template-areas: "brand theme" "nav nav"; padding-top: 14px; padding-bottom: 10px; }
+  .siteNav { margin-left: -10px; overflow-x: auto; scrollbar-width: none; }
+  .siteNav a { padding: 6px 10px; }
+  .siteMain { padding-top: 16px; }
+}
+@media (max-width: 360px) {
+  .brand { letter-spacing: 0.12em; }
+}
+
+/* 404 page: it has its own "All posts" button. */
+.siteMain:has([data-page="not-found"]) .backButton { display: none; }
+
+
+/* One-pattern pages keep the player on the first screen: the crumb replaces the Back
+   button, and the title shares its line. */
+body:has([data-page="pattern"]) .backButton { display: none; }
+/* Edges line up with the page: a pattern's own page has the header's width, and in a post
+   the player keeps to the reading column like everything else. */
+.siteMain:has([data-page="pattern"]) { max-width: var(--shell-max); }
+@media (max-width: 640px) { .siteMain:has([data-page="pattern"]) { padding-top: 8px; } }
+
+/* ---------- Search (only in builds with an API address) ---------- */
+.siteHeader.hasSearch { position: relative; grid-template-columns: 1fr auto auto auto; grid-template-areas: "brand nav search theme"; }
+@media (max-width: 640px) {
+  .siteHeader.hasSearch { grid-template-columns: 1fr auto auto; grid-template-areas: "brand search theme" "nav nav nav"; }
+}
+
+/* Accounts (sign in by emailed link, progress). Every class here starts with acct-.
+   Present only when the site is built with NEXT_PUBLIC_ACCOUNTS=on. */
+.siteHeader.hasSearch.hasAcct { grid-template-columns: 1fr auto auto auto auto; grid-template-areas: "brand nav search acct theme"; }
+@media (max-width: 640px) {
+  .siteHeader.hasSearch.hasAcct { grid-template-columns: 1fr auto auto auto; grid-template-areas: "brand search acct theme" "nav nav nav nav"; }
+}

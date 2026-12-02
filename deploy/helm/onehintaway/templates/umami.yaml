@@ -17,7 +17,11 @@ spec:
       labels:
         app.kubernetes.io/name: umami
     spec:
+      # Umami's image runs as user nextjs (uid 1001); say so, so Kubernetes refuses to run it as root.
       securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
         seccompProfile: { type: RuntimeDefault }
       initContainers:
         {{- include "ohw.waitForPostgres" . | nindent 8 }}

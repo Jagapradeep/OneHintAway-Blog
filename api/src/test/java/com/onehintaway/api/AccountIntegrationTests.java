@@ -14,10 +14,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.IntStream;
 
-import com.onehintaway.api.accounts.AccountService;
 import com.onehintaway.api.accounts.AccountService.Outcome;
+import com.onehintaway.api.accounts.AccountService;
 import com.onehintaway.api.accounts.HumanCheck;
-import com.onehintaway.api.subscribers.MailSender;
+import com.onehintaway.api.common.ApiException;
+import com.onehintaway.api.mail.MailSender;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -37,7 +37,6 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.web.server.ResponseStatusException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
@@ -242,7 +241,7 @@ class AccountIntegrationTests {
 
 	@Test
 	void aCodeThatCouldNotBeEmailedIsNotKept() throws Exception {
-		doThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Could not send the email")).when(this.mail)
+		doThrow(new ApiException.Unavailable("Could not send the email")).when(this.mail)
 			.sendSignInCode(any(), any(), anyBoolean());
 		link("reader@example.com", "192.0.2." + nextAddress.getAndIncrement()).andExpect(status().isServiceUnavailable());
 		assertThat(count("login_tokens")).isZero();

@@ -1,0 +1,5 @@
+/* The steel line icon in each post info chip (MetaIcon.tsx). A CSS Module: class names are local. */
+.icon {
+  flex: none; width: 15px; height: 15px; fill: none; stroke: var(--steel);
+  stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+}

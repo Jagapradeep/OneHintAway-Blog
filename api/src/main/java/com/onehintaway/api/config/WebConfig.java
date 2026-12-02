@@ -35,7 +35,7 @@ class WebConfig implements WebMvcConfigurer {
 	 */
 	@Override
 	public void addCorsMappings(CorsRegistry registry) {
-		String[] origins = this.props.corsOrigins().toArray(String[]::new);
+		String[] origins = this.props.origins().toArray(String[]::new);
 		// Browsers send CSP reports on their own, sometimes with Origin "null". They carry
 		// nothing secret and change nothing but a counter, so any origin may send one.
 		registry.addMapping("/api/v1/csp-report")
@@ -52,7 +52,7 @@ class WebConfig implements WebMvcConfigurer {
 				.maxAge(3600);
 		}
 		registry.addMapping("/api/**")
-			.allowedOrigins(this.props.corsOrigins().toArray(String[]::new))
+			.allowedOrigins(origins)
 			.allowedMethods("GET", "POST")
 			.maxAge(3600);
 	}

@@ -1,0 +1,55 @@
+/* The Java / Python / C++ / JavaScript code tabs. A CSS Module: its class names are local to the components that import it.
+   Tokens (var(--gold) …) and shared classes from app/globals.css are written :global(.name). */
+/* Code tabs */
+.root {
+  margin: 20px 0; overflow: hidden; border: 1.5px solid var(--border); border-radius: 14px;
+  background: var(--code-bg);
+}
+.bar {
+  display: flex; align-items: center; gap: 8px; padding: 8px;
+  border-bottom: 1.5px solid var(--border); background: linear-gradient(180deg, var(--card-top), var(--card-bottom));
+}
+.bar button {
+  border: 1.5px solid transparent; background: none; padding: 5px 12px; border-radius: 999px;
+  cursor: pointer; font-family: var(--mono); font-weight: 600; font-size: 0.85rem; color: var(--muted);
+}
+@media (hover: hover) { .bar button:hover { color: var(--text); } }
+.bar button.active { color: var(--steel-light); border-color: var(--tab-active-border); background: var(--tab-active-bg); }
+.list {
+  display: flex; gap: 4px; flex: 1; min-width: 0;
+  overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+}
+.list::-webkit-scrollbar { display: none; }
+.list button { flex: none; white-space: nowrap; }
+.list .tabShort { display: none; }
+/* Copy: gold pill outline around icon + label. The same outline stays on "Copied", and the
+   button keeps one width (sized for "Copied") so nothing jumps when it changes. */
+.bar .copy {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 7.6em; color: var(--gold-light); border-color: var(--copy-border);
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.copy svg {
+  width: 15px; height: 15px; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.bar .copy.isCopied { border-color: var(--accent-border); }
+@media (hover: hover) { .bar .copy:hover { border-color: var(--accent-border); } }
+@media (hover: hover) { .bar .copy:hover { color: var(--gold-light); } }
+.bar .copy:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.root [role="tabpanel"] pre { margin: 0; border: 0; border-radius: 0; background: none; }
+.root pre:global(.shiki) { background: none !important; }
+@media (max-width: 640px) {
+  .bar { gap: 6px; padding: 6px; }
+  .list { gap: 2px; }
+  .bar button { padding: 5px 9px; font-size: 0.8rem; }
+  /* Phones: keep the label inside the outline, drop the icon to save room. */
+  .bar .copy { min-width: 0; width: 5.6em; padding: 5px 0; }
+  .copy svg { display: none; }
+  .list .tabFull { display: none; }
+  .list .tabShort { display: inline; }
+}
+@media (max-width: 360px) {
+  .bar button { padding: 5px 7px; }
+  .bar .copy { padding: 5px 0; }
+}

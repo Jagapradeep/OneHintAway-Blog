@@ -36,11 +36,17 @@ ships to the browser so it can respond to clicks.
 ```text
 Server only (no JS shipped)              Client ("use client": JS shipped)
 ───────────────────────────              ─────────────────────────────────
-app/layout.tsx, app/page.tsx             ThemeToggle, NavLinks, BackButton
-app/posts/[slug]/page.tsx                CodeTabs (tabs + copy), SlideGallery
-components/PostList.tsx, BrandMark       SearchBox, PostViews (the view count)
-components/Visualizer.tsx (colours the   AccountMenu, SignInForm, MarkDone
-  pseudocode at build time)              VisualizerSlot → Gate / Player (lazy)
+app/layout.tsx, app/page.tsx             layout/ThemeToggle, NavLinks, BackButton
+app/posts/[slug]/page.tsx                post/CodeTabs (tabs + copy), SlideGallery
+layout/SiteHeader, SiteFooter            search/SearchBox, post/PostViews
+post/PostList, layout/BrandMark          account/AccountMenu, SignInForm, MarkDone
+visualizer/Visualizer.tsx (colours the   visualizer/VisualizerSlot → Gate / Player (lazy)
+  pseudocode at build time)
+```
+
+Components live in folders by feature (`components/layout/`, `account/`, `search/`, `post/`,
+`home/`, `visualizer/`). Each folder keeps its styles beside its components as a **CSS Module**
+(`account.module.css`, `CodeTabs.module.css`, …).
 ```
 
 The rule this site follows: **keep the client part as small as possible**. Less JavaScript means
@@ -52,12 +58,13 @@ faster pages, especially on phones.
 | --- | --- |
 | `site/lib/theme.ts` | the before-paint theme script: saved choice, else the device setting |
 | `site/lib/site.ts` | `ACCOUNTS_ON`, `ACCOUNT_SCRIPT` (sets `data-acct` before paint) |
-| `site/app/globals.css` | the top: every colour as a **token** (`--gold`, `--text-2`, …), then `:root[data-theme="light"]` redefines them all |
+| `site/app/globals.css` | the top: every colour as a **token** (`--gold`, `--text-2`, …), then `:root[data-theme="light"]` redefines them all; below that only base elements, post prose and a few shared classes (`.button`, `.label`, `.card`, `.prose`) |
+| `site/components/*/*.module.css` | each feature's styles: class names are local to the components that import them (`styles.panel`) |
 | `site/lib/api.ts` | `apiGet` / `apiPost`: 4-second timeout, return `null`/`false`, never throw |
 | `site/lib/account.ts` | one store for "who is signed in" shared by every component (`useSyncExternalStore`) |
 | `site/lib/sign-in-draft.ts` | the sign-in step (email sent? code typed?) kept in `sessionStorage` |
-| `site/components/AccountMenu.tsx` | the header button and panel; a plain `<form action="/sign-in/">` around it |
-| `site/components/VisualizerSlot.tsx` | `React.lazy`: the visualizer's code loads only on pages that show one |
+| `site/components/account/AccountMenu.tsx` | the header button and panel; a plain `<form action="/sign-in/">` around it |
+| `site/components/visualizer/VisualizerSlot.tsx` | `React.lazy`: the visualizer's code loads only on pages that show one |
 
 ### Four techniques worth stealing
 
@@ -120,15 +127,20 @@ Open http://localhost:3000 in Chrome or Edge with DevTools open.
 
 ## 💥 Break it (20 min)
 
-**1. Re-live the `.steps` bug.** Add this line to the end of `app/globals.css`:
+**1. Re-live the `.steps` bug.** On 17 November 2026 a new page reused the class name `.steps`
+and broke the home page's "how it works" section, because every class in one global stylesheet
+is shared by the whole site. Since 1 December 2026 component styles are **CSS Modules**, so try it:
+add this line to the end of `app/globals.css`:
 
 ```css
 .steps { display: block; }
 ```
 
-Look at the home page's "how it works" section: four columns collapse into one. Every class in
-`globals.css` is global, which is why this project's rule is: **grep for a class name before
-adding one**, and prefix whole areas (`acct-`, `vz-`). Remove the line.
+Look at the home page's "how it works" section: nothing changes. In the page's HTML the list's
+class is not `steps` but something like `home-module__x7Kq__steps`: Next.js renames every class
+in a `.module.css` file, so a name used in two files is two different classes. Now put the same
+line at the end of `app/home.module.css` instead: the four columns collapse into one. Remove it.
+Global classes still exist (`.prose`, `.button`): grep before adding one to `globals.css`.
 
 **2. Lose the before-paint script.** In `app/layout.tsx`, comment out the line with
 `themeScript`. Set the theme to light, then reload a few times: the page starts dark and

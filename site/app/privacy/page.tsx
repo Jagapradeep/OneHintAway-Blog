@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ACCOUNTS_ON } from "@/lib/site";
+import { cx } from "@/lib/cx";
+import styles from "@/components/account/account.module.css";
 
 export const metadata: Metadata = {
   title: "Privacy | One Hint Away",
@@ -11,7 +13,7 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   if (!ACCOUNTS_ON) notFound();
   return (
-    <article className="prose acct-page">
+    <article className={cx("prose", styles.page)}>
       <h1 className="chrome">Privacy</h1>
       <p className="lead">What this site stores about you, why, and how to delete it all. In plain words.</p>
 

@@ -65,8 +65,8 @@ Two deliberate choices about foreign keys:
 | `V2__accounts.sql` | users, login_tokens, sessions, progress; the comments explain every choice |
 | `V3__sign_in_codes.sql` | one `ALTER TABLE`: the wrong-try counter |
 | `V4__csp_reports.sql` | the CSP report counts (chapter 12): one row per kind of violation, not per report |
-| `api/.../stats/StatsController.java` | `ON CONFLICT DO NOTHING` and `ON CONFLICT … DO UPDATE SET count = count + 1` |
-| `api/.../posts/SearchController.java` | `websearch_to_tsquery`, `ts_rank`, strong (word-start) matches, the rare-word rule for body matches, the inside-a-word fallback |
+| `api/.../stats/StatsRepository.java` | `ON CONFLICT DO NOTHING` and `ON CONFLICT … DO UPDATE SET count = count + 1` |
+| `api/.../posts/SearchRepository.java`, `SearchService.java` | `websearch_to_tsquery`, `ts_rank`, strong (word-start) matches, the rare-word rule for body matches, the inside-a-word fallback |
 | `api/.../accounts/AccountService.java` | `exchange`: `SELECT … FOR UPDATE` locks the address's live codes, then counts the try or spends the code |
 | `api/compose.yaml` | the local database: `postgres:16-alpine`, volume `pgdata`, port on 127.0.0.1 only |
 
@@ -94,7 +94,7 @@ db "select * from post_views limit 3"        # no address anywhere, only a hash
 db "select * from code_copies limit 3"
 ```
 
-Read the two statements in `StatsController.java`. The view count is
+Read the two statements in `StatsRepository.java`. The view count is
 `INSERT … ON CONFLICT DO NOTHING`: a second view from the same visitor on the same day hits the
 primary key and does nothing. The copy count is
 `INSERT … ON CONFLICT (slug, lang, day) DO UPDATE SET count = code_copies.count + 1`. Neither
@@ -117,7 +117,7 @@ words get weight A, pattern B, body C, so a match in the title ranks higher. `@@
 
 Ranking alone isn't enough. "start" is in the body of about half the posts ("start at index 0"),
 so a body match on it says nothing about which post the reader wants, and the list filled up
-with every post. So `SearchController` has two kinds of match. A **strong** match is a post where
+with every post. So `SearchService` (rules) and `SearchRepository` (the SQL) have two kinds of match. A **strong** match is a post where
 every typed word *begins* a word of the title, the pattern or a tag (a regex with `\m`, the
 start of a word; so "slid" finds "Sliding window" while you type, but "ort" doesn't find "sort").
 A **body-only** match is shown only when it's rare: in at most a quarter of the posts (at least 3).

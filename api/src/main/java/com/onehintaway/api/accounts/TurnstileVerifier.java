@@ -4,17 +4,16 @@ import java.time.Duration;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.onehintaway.api.common.ApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Asks Cloudflare whether a Turnstile token is genuine (the "siteverify" call).
@@ -73,7 +72,7 @@ class TurnstileVerifier implements HumanCheck {
 		catch (RestClientException ex) {
 			// The message names the address and the status, never the secret.
 			log.warn("Turnstile check failed: {}", ex.getMessage());
-			throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Sign-in is not available right now");
+			throw new ApiException.Unavailable("Sign-in is not available right now");
 		}
 		if (answer == null || !answer.success()) {
 			log.info("Turnstile refused a token: {}", answer == null ? "no answer" : answer.errorCodes());

@@ -46,11 +46,31 @@ public record AppProperties(
 	}
 
 	/**
-	 * @param linkPerHour sign-in links one address (IP) may ask for in an hour
-	 * @param linkPerEmailPerHour sign-in links one email address is sent in an hour
+	 * @param linkPerHour sign-in codes one address (IP) may ask for in an hour
+	 * @param linkPerEmailPerHour sign-in codes one email address is sent in an hour
+	 * @param reportPerMinute CSP reports from one address a minute: a page with a problem sends a few, never hundreds
 	 */
 	public record Rate(@Min(1) int countPerMinute, @Min(1) int subscribePerHour, @Min(1) int adminPerMinute,
-			@Min(1) int linkPerHour, @Min(1) int linkPerEmailPerHour) {
+			@Min(1) int linkPerHour, @Min(1) int linkPerEmailPerHour, @Min(1) int reportPerMinute) {
+	}
+
+	/** The site's address without a trailing slash, ready to append a path to. */
+	public String siteBase() {
+		return trimSlash(this.siteUrl);
+	}
+
+	/** The API's own public address without a trailing slash, ready to append a path to. */
+	public String publicBase() {
+		return trimSlash(this.publicUrl);
+	}
+
+	/** The allowed origins as browsers send them (no trailing slash). */
+	public List<String> origins() {
+		return this.corsOrigins.stream().map(AppProperties::trimSlash).toList();
+	}
+
+	private static String trimSlash(String url) {
+		return url.replaceAll("/+$", "");
 	}
 
 }

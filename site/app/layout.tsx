@@ -1,20 +1,15 @@
-import type { Metadata, Viewport } from "next";
-import Link from "next/link";
-import { Geist_Mono, Manrope, Sora } from "next/font/google";
-import { BackButton } from "@/components/BackButton";
-import { BrandMark } from "@/components/BrandMark";
-import { NavLinks } from "@/components/NavLinks";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { SearchBox } from "@/components/SearchBox";
-import { AccountMenu } from "@/components/AccountMenu";
-import { ScrollReset } from "@/components/ScrollReset";
-import { API_URL } from "@/lib/api";
-import { getAllPosts } from "@/lib/posts";
-import { SocialIcon } from "@/components/SocialIcon";
-import { SignupForm } from "@/components/SignupForm";
-import { ACCOUNT_SCRIPT, ACCOUNTS_ON, INSTAGRAM_URL, SIGNUP_ON, SITE_URL, UMAMI_URL, UMAMI_WEBSITE_ID, YOUTUBE_URL } from "@/lib/site";
-import { themeScript } from "@/lib/theme";
+// Global styles first: tokens, theme, base elements and prose. Every component's CSS Module
+// comes after them, so a module rule wins over a global rule of the same specificity.
 import "./globals.css";
+import type { Metadata, Viewport } from "next";
+import { Geist_Mono, Manrope, Sora } from "next/font/google";
+import { BackButton } from "@/components/layout/BackButton";
+import { ScrollReset } from "@/components/layout/ScrollReset";
+import { SiteFooter } from "@/components/layout/SiteFooter";
+import { SiteHeader } from "@/components/layout/SiteHeader";
+import styles from "@/components/layout/layout.module.css";
+import { ACCOUNT_SCRIPT, ACCOUNTS_ON, SITE_URL, STAGING, UMAMI_URL, UMAMI_WEBSITE_ID } from "@/lib/site";
+import { themeScript } from "@/lib/theme";
 
 // Same fonts as the Instagram slides (Graphite & Chrome v3.1).
 // next/font downloads them at build time and serves them from this site,
@@ -31,6 +26,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "One Hint Away · Learn DSA one pattern at a time",
   description: DESCRIPTION,
+  // Staging only (lib/site.ts): no page of it may show up in search results.
+  ...(STAGING ? { robots: { index: false, follow: false } } : {}),
   // What WhatsApp, LinkedIn, X and others show when a link is shared. Posts override
   // the image with their own cover slide.
   openGraph: {
@@ -66,63 +63,16 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         )}
       </head>
       <body>
-        <a href="#main" className="skip-link">
+        <a href="#main" className={styles.skipLink}>
           Skip to content
         </a>
-        <div className="site-header-wrap">
-          <header className={ACCOUNTS_ON ? "site-header has-search has-acct" : API_URL ? "site-header has-search" : "site-header"}>
-            <Link href="/" className="brand" aria-label="One Hint Away, home">
-              <BrandMark />
-              ONE HINT AWAY
-            </Link>
-            <NavLinks />
-            {API_URL && <SearchBox />}
-            {ACCOUNTS_ON && <AccountMenu total={getAllPosts().length} />}
-            <ThemeToggle />
-          </header>
-        </div>
-        <main className="site-main" id="main" tabIndex={-1}>
+        <SiteHeader />
+        <main className={styles.siteMain} id="main" tabIndex={-1}>
           <ScrollReset />
           <BackButton />
           {children}
         </main>
-        <div className="site-footer-wrap">
-          <footer className="site-footer">
-            <div className="footer-brand">
-              <Link href="/" className="brand">
-                <BrandMark />
-                ONE HINT AWAY
-              </Link>
-              <p>Learn data structures and algorithms one pattern at a time. Free, with code in four languages.</p>
-              {API_URL && SIGNUP_ON && <SignupForm />}
-            </div>
-            <nav className="footer-links" aria-label="Footer">
-              <p className="footer-heading">Learn</p>
-              <Link href="/posts/start-here/">Start here</Link>
-              <Link href="/patterns/">Patterns</Link>
-              <Link href="/about/">About</Link>
-              {ACCOUNTS_ON && <Link href="/privacy/">Privacy</Link>}
-            </nav>
-            <div className="footer-links footer-follow">
-              <p className="footer-heading">Follow</p>
-              <div className="social-row">
-                <a href={INSTAGRAM_URL} target="_blank" rel="noopener" className="social-link" aria-label="Instagram, @onehintaway" title="Instagram">
-                  <SocialIcon name="instagram" />
-                </a>
-                <a href={YOUTUBE_URL} target="_blank" rel="noopener" className="social-link" aria-label="YouTube, @onehintaway" title="YouTube">
-                  <SocialIcon name="youtube" />
-                </a>
-                <span>@onehintaway</span>
-              </div>
-              <a href="mailto:hello@onehintaway.com" className="social-row" title="Email">
-                <span className="social-link">
-                  <SocialIcon name="email" />
-                </span>
-                <span>hello@onehintaway.com</span>
-              </a>
-            </div>
-          </footer>
-        </div>
+        <SiteFooter />
       </body>
     </html>
   );

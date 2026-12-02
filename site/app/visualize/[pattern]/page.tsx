@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Visualizer } from "@/components/Visualizer";
+import { Visualizer } from "@/components/visualizer/Visualizer";
 import { getAllPosts } from "@/lib/posts";
 import { patternById, patterns } from "@/visualizer/registry.ts";
+import { cx } from "@/lib/cx";
+import styles from "../visualize.module.css";
 
 type Props = { params: Promise<{ pattern: string }> };
 
@@ -25,8 +27,8 @@ export default async function PatternPage({ params }: Props) {
   const posts = getAllPosts();
   const post = posts.find((x) => x.slug === p.post) ?? posts.find((x) => x.visualizer === p.id);
   return (
-    <article className="prose vz-page vz-one">
-      <p className="vz-crumb">
+    <article className={cx("prose", styles.one)} data-page="pattern">
+      <p className={styles.crumb}>
         <Link href="/visualize/">All patterns</Link>
         {post && (
           <>

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LockBadge } from "@/components/VisualizerGate";
+import { LockBadge } from "@/components/visualizer/VisualizerGate";
 import { ACCOUNTS_ON } from "@/lib/site";
 import { PAYWALL_ON } from "@/visualizer/access.ts";
 import { patterns } from "@/visualizer/registry.ts";
+import styles from "./visualize.module.css";
 
 export const metadata: Metadata = {
   title: "Visualize | One Hint Away",
@@ -15,21 +16,21 @@ export const metadata: Metadata = {
 export default function VisualizePage() {
   const sections = [...new Set(patterns.map((p) => p.section))];
   return (
-    <article className="prose vz-page">
+    <article className="prose" data-page="visualize">
       <h1 className="chrome">Visualize</h1>
       <p className="lead">Pick a pattern and step through it on your own numbers. Each step shows the line of pseudocode that is running.</p>
 
       {sections.map((section) => (
         <section key={section}>
           <h2>{section}</h2>
-          <div className="vz-cards">
+          <div className={styles.cards}>
             {patterns
               .filter((p) => p.section === section)
               .map((p) => (
-                <Link key={p.id} href={`/visualize/${p.id}/`} className="vz-card">
+                <Link key={p.id} href={`/visualize/${p.id}/`} className={styles.card}>
                   <strong>{p.title}</strong>
                   <span>{p.blurb}</span>
-                  {PAYWALL_ON && <em className="vz-badge">{p.tier === "paid" ? "Preview" : "Free"}</em>}
+                  {PAYWALL_ON && <em className={styles.badge}>{p.tier === "paid" ? "Preview" : "Free"}</em>}
                   {ACCOUNTS_ON && <LockBadge tier={p.tier} />}
                 </Link>
               ))}

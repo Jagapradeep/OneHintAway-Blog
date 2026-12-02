@@ -42,7 +42,7 @@ metadata:
     {{- include "ohw.labels" . | nindent 4 }}
 spec:
   serviceName: postgres
-  replicas: 1
+  replicas: {{ .Values.postgres.replicas }}
   selector:
     matchLabels:
       app.kubernetes.io/name: postgres
@@ -51,6 +51,9 @@ spec:
       labels:
         app.kubernetes.io/name: postgres
     spec:
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 70             # the postgres user in the alpine image
@@ -60,6 +63,14 @@ spec:
       containers:
         - name: postgres
           image: {{ .Values.postgres.image }}
+          {{- with .Values.postgres.settings }}
+          # The entrypoint turns leading "-c" arguments into "postgres -c ...".
+          args:
+            {{- range $name, $value := . }}
+            - "-c"
+            - "{{ $name }}={{ $value }}"
+            {{- end }}
+          {{- end }}
           ports:
             - name: postgres
               containerPort: 5432
@@ -74,6 +85,13 @@ spec:
               valueFrom: { secretKeyRef: { name: {{ .Values.secretName }}, key: UMAMI_DB_PASSWORD } }
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
+          # startup: after a crash Postgres replays its WAL and answers "rejecting connections" until
+          # it is done; up to 5 minutes here, so liveness can't restart it in the middle of recovery.
+          startupProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"]
+            periodSeconds: 5
+            failureThreshold: 60
           readinessProbe:
             exec:
               command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"]
@@ -82,9 +100,16 @@ spec:
           livenessProbe:
             exec:
               command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"]
-            initialDelaySeconds: 30
             periodSeconds: 10
             failureThreshold: 6
+          # Kubernetes stops containers with SIGTERM, which is Postgres's "smart" shutdown: it waits
+          # for every client to leave, and the API's connection pool never leaves, so the pod was
+          # killed after the grace period and the next start had to recover. A fast shutdown first
+          # (clients are disconnected, data is flushed cleanly) avoids that.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "pg_ctl -D \"$PGDATA\" -m fast -w -t 50 stop || true"]
           resources: {{- toYaml .Values.postgres.resources | nindent 12 }}
           securityContext:
             allowPrivilegeEscalation: false
@@ -95,6 +120,8 @@ spec:
             - name: init
               mountPath: /docker-entrypoint-initdb.d
               readOnly: true
+      # Room for the fast shutdown above (up to 50 s) before Kubernetes kills the container.
+      terminationGracePeriodSeconds: 60
       volumes:
         - name: init
           configMap:

@@ -1,6 +1,6 @@
 import { isValidElement, type ComponentProps } from "react";
 import type { MDXComponents } from "mdx/types";
-import { CodeTab, CodeTabs } from "@/components/CodeTabs";
+import { CodeTab, CodeTabs } from "@/components/post/CodeTabs";
 
 // Pseudocode blocks get the slides' "PSEUDOCODE · any language" header as a bar above the
 // code, outside the part that scrolls sideways, so it never moves and its underline always

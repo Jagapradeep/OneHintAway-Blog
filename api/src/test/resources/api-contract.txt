@@ -1,0 +1,430 @@
+
+=== posts sync ===
+
+PUT /api/v1/admin/posts
+-> 401
+   Content-Type: application/problem+json
+   {"instance":"/api/v1/admin/posts","status":401,"title":"Unauthorized"}
+
+PUT /api/v1/admin/posts
+-> 401
+   Content-Type: application/problem+json
+   {"instance":"/api/v1/admin/posts","status":401,"title":"Unauthorized"}
+
+PUT /api/v1/admin/posts
+-> 400
+   Content-Type: application/problem+json
+   {"detail":"Validation failure","instance":"/api/v1/admin/posts","status":400,"title":"Bad Request"}
+
+PUT /api/v1/admin/posts
+-> 400
+   Content-Type: application/problem+json
+   {"detail":"Validation failure","instance":"/api/v1/admin/posts","status":400,"title":"Bad Request"}
+
+PUT /api/v1/admin/posts
+-> 200
+   Content-Type: application/json
+   {"deleted":0,"saved":2}
+
+=== views, copies, stats ===
+
+POST /api/v1/posts/kadane/views
+-> 204
+
+POST /api/v1/posts/kadane/views
+-> 204
+
+POST /api/v1/posts/no-such-post/views
+-> 404
+   Content-Type: application/problem+json
+   {"detail":"No such post","instance":"/api/v1/posts/no-such-post/views","status":404,"title":"Not Found"}
+
+POST /api/v1/posts/Not_A_Slug/views
+-> 400
+   Content-Type: application/problem+json
+   {"detail":"Validation failure","instance":"/api/v1/posts/Not_A_Slug/views","status":400,"title":"Bad Request"}
+
+POST /api/v1/posts/kadane/copies?lang=java
+-> 204
+
+POST /api/v1/posts/kadane/copies?lang=ruby
+-> 400
+   Content-Type: application/problem+json
+   {"detail":"Validation failure","instance":"/api/v1/posts/kadane/copies","status":400,"title":"Bad Request"}
+
+POST /api/v1/posts/kadane/copies
+-> 400
+   Content-Type: application/problem+json
+   {"detail":"Required parameter 'lang' is not present.","instance":"/api/v1/posts/kadane/copies","status":400,"title":"Bad Request"}
+
+GET /api/v1/posts/kadane/stats  [origin https://onehintaway.com]
+-> 200
+   Content-Type: application/json
+   Access-Control-Allow-Origin: https://onehintaway.com
+   {"copies":1,"copiesByLang":{"java":1},"slug":"kadane","views":2}
+
+GET /api/v1/posts/sliding-window/stats
+-> 200
+   Content-Type: application/json
+   {"copies":0,"copiesByLang":{},"slug":"sliding-window","views":0}
+
+GET /api/v1/posts/no-such-post/stats
+-> 404
+   Content-Type: application/problem+json
+   {"detail":"No such post","instance":"/api/v1/posts/no-such-post/stats","status":404,"title":"Not Found"}
+
+=== search ===
+
+GET /api/v1/search?q=slid  [origin https://onehintaway.com]
+-> 200
+   Content-Type: application/json
+   Access-Control-Allow-Origin: https://onehintaway.com
+   [{"number":8,"pattern":"Sliding window","section":"Arrays and hashing","slug":"sliding-window","title":"Sliding window"}]
+
+GET /api/v1/search?q=budget
+-> 200
+   Content-Type: application/json
+   [{"number":8,"pattern":"Sliding window","section":"Arrays and hashing","slug":"sliding-window","title":"Sliding window"}]
+
+GET /api/v1/search?q=quicksort
+-> 200
+   Content-Type: application/json
+   []
+
+GET /api/v1/search?q= 
+-> 400
+   Content-Type: application/problem+json
+   {"detail":"Validation failure","instance":"/api/v1/search","status":400,"title":"Bad Request"}
+
+GET /api/v1/search?q=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...
+-> 400
+   Content-Type: application/problem+json
+   {"detail":"Validation failure","instance":"/api/v1/search","status":400,"title":"Bad Request"}
+
+GET /api/v1/search
+-> 400
+   Content-Type: application/problem+json
+   {"detail":"Required parameter 'q' is not present.","instance":"/api/v1/search","status":400,"title":"Bad Request"}
+
+=== cors ===
+
+OPTIONS /api/v1/search  [origin https://onehintaway.com]
+-> 200
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Methods: GET,POST
+   Access-Control-Max-Age: 3600
+
+OPTIONS /api/v1/search  [origin https://evil.example]
+-> 403
+   Invalid CORS request
+
+OPTIONS /api/v1/auth/code  [origin https://onehintaway.com]
+-> 200
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+   Access-Control-Allow-Methods: GET,POST,PUT,DELETE
+   Access-Control-Allow-Headers: content-type, x-ohw-csrf
+   Access-Control-Max-Age: 3600
+
+OPTIONS /api/v1/csp-report  [origin null]
+-> 200
+   Access-Control-Allow-Origin: null
+   Access-Control-Allow-Methods: POST
+   Access-Control-Max-Age: 86400
+
+=== newsletter ===
+
+POST /api/v1/subscribers
+-> 202
+
+POST /api/v1/subscribers
+-> 400
+   Content-Type: application/problem+json
+   {"detail":"Invalid request content.","instance":"/api/v1/subscribers","status":400,"title":"Bad Request"}
+
+POST /api/v1/subscribers
+-> 400
+   Content-Type: application/problem+json
+   {"detail":"Invalid request content.","instance":"/api/v1/subscribers","status":400,"title":"Bad Request"}
+
+GET /api/v1/subscribers/confirm?token=<token>
+-> 303
+   Location: https://onehintaway.com/subscribed/
+
+GET /api/v1/subscribers/confirm?token=nope
+-> 303
+   Location: https://onehintaway.com/subscribed/expired/
+
+GET /api/v1/subscribers/confirm
+-> 400
+   Content-Type: application/problem+json
+   {"detail":"Required parameter 'token' is not present.","instance":"/api/v1/subscribers/confirm","status":400,"title":"Bad Request"}
+
+POST /api/v1/subscribers
+-> 202
+
+POST /api/v1/subscribers/unsubscribe
+-> 204
+
+POST /api/v1/subscribers/unsubscribe
+-> 400
+   Content-Type: application/problem+json
+   {"detail":"Invalid request content.","instance":"/api/v1/subscribers/unsubscribe","status":400,"title":"Bad Request"}
+# rate limit: a fourth sign-up in the hour from one address
+
+POST /api/v1/subscribers
+-> 429
+   Content-Type: application/problem+json
+   Retry-After: <seconds>
+   {"detail":"Too many requests; try again later","instance":"/api/v1/subscribers","status":429,"title":"Too Many Requests"}
+
+=== sign in ===
+
+POST /api/v1/auth/code
+-> 403
+   Content-Type: application/problem+json
+   {"detail":"This request must come from the site's own pages","instance":"/api/v1/auth/code","status":403,"title":"Forbidden"}
+
+POST /api/v1/auth/code  [origin https://onehintaway.com]  [csrf]
+-> 202
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+
+POST /api/v1/auth/code  [origin https://onehintaway.com]  [csrf]
+-> 400
+   Content-Type: application/problem+json
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+   {"detail":"Invalid request content.","instance":"/api/v1/auth/code","status":400,"title":"Bad Request"}
+
+POST /api/v1/auth/code  [origin https://onehintaway.com]  [csrf]
+-> 400
+   Content-Type: application/problem+json
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+   {"detail":"An email address is needed","instance":"/api/v1/auth/code","status":400,"title":"Bad Request"}
+
+POST /api/v1/auth/code  [origin https://onehintaway.com]  [csrf]
+-> 401
+   Content-Type: application/problem+json
+   Cache-Control: no-store
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+   {"detail":"Not signed in","instance":"/api/v1/auth/code","status":401,"title":"Unauthorized"}
+
+POST /api/v1/auth/code  [origin https://onehintaway.com]  [csrf]
+-> 202
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+
+POST /api/v1/auth/session  [origin https://onehintaway.com]  [csrf]
+-> 400
+   Content-Type: application/problem+json
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+   {"detail":"Invalid request content.","instance":"/api/v1/auth/session","status":400,"title":"Bad Request"}
+
+POST /api/v1/auth/session  [origin https://onehintaway.com]  [csrf]
+-> 410
+   Content-Type: application/problem+json
+   Cache-Control: no-store
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+   {"detail":"This code is wrong, expired or already used","instance":"/api/v1/auth/session","status":410,"title":"Gone"}
+
+POST /api/v1/auth/session  [origin https://onehintaway.com]  [csrf]
+-> 200
+   Content-Type: application/json
+   Cache-Control: no-store
+   Set-Cookie: __Host-ohw_session=<token>; Path=/; Max-Age=2592000; Expires=<date>; Secure; HttpOnly; SameSite=Lax
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+   {"email":"reader@example.com","purpose":"sign-in"}
+
+GET /api/v1/auth/me  [origin https://onehintaway.com]
+-> 401
+   Content-Type: application/problem+json
+   Cache-Control: no-store
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+   {"detail":"Not signed in","instance":"/api/v1/auth/me","status":401,"title":"Unauthorized"}
+
+GET /api/v1/auth/me  [cookie]
+-> 200
+   Content-Type: application/json
+   Cache-Control: no-store
+   {"email":"reader@example.com"}
+
+=== progress ===
+
+GET /api/v1/progress  [cookie]
+-> 200
+   Content-Type: application/json
+   Cache-Control: no-store
+   {"done":[]}
+
+PUT /api/v1/progress/kadane  [origin https://onehintaway.com]  [cookie]  [csrf]
+-> 204
+   Cache-Control: no-store
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+
+PUT /api/v1/progress/kadane  [origin https://onehintaway.com]  [cookie]  [csrf]
+-> 204
+   Cache-Control: no-store
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+
+PUT /api/v1/progress/no-such-post  [origin https://onehintaway.com]  [cookie]  [csrf]
+-> 404
+   Content-Type: application/problem+json
+   Cache-Control: no-store
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+   {"detail":"No such post","instance":"/api/v1/progress/no-such-post","status":404,"title":"Not Found"}
+
+PUT /api/v1/progress/kadane  [cookie]
+-> 403
+   Content-Type: application/problem+json
+   {"detail":"This request must come from the site's own pages","instance":"/api/v1/progress/kadane","status":403,"title":"Forbidden"}
+
+GET /api/v1/progress  [cookie]
+-> 200
+   Content-Type: application/json
+   Cache-Control: no-store
+   {"done":["kadane"]}
+
+DELETE /api/v1/progress/kadane  [origin https://onehintaway.com]  [cookie]  [csrf]
+-> 204
+   Cache-Control: no-store
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+
+PUT /api/v1/progress/kadane  [origin https://onehintaway.com]  [csrf]
+-> 401
+   Content-Type: application/problem+json
+   Cache-Control: no-store
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+   {"detail":"Not signed in","instance":"/api/v1/progress/kadane","status":401,"title":"Unauthorized"}
+
+=== newsletter for a signed-in reader ===
+
+GET /api/v1/subscribers/me  [cookie]
+-> 200
+   Content-Type: application/json
+   Cache-Control: no-store
+   {"subscribed":false}
+
+PUT /api/v1/subscribers/me  [origin https://onehintaway.com]  [cookie]  [csrf]
+-> 204
+   Cache-Control: no-store
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+
+GET /api/v1/subscribers/me  [cookie]
+-> 200
+   Content-Type: application/json
+   Cache-Control: no-store
+   {"subscribed":true}
+
+DELETE /api/v1/subscribers/me  [origin https://onehintaway.com]  [cookie]  [csrf]
+-> 204
+   Cache-Control: no-store
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+
+GET /api/v1/subscribers/me
+-> 401
+   Content-Type: application/problem+json
+   Cache-Control: no-store
+   {"detail":"Not signed in","instance":"/api/v1/subscribers/me","status":401,"title":"Unauthorized"}
+
+=== delete account and sign out ===
+
+POST /api/v1/auth/code  [origin https://onehintaway.com]  [cookie]  [csrf]
+-> 202
+   Cache-Control: no-store
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+
+DELETE /api/v1/auth/account  [origin https://onehintaway.com]  [cookie]  [csrf]
+-> 403
+   Content-Type: application/problem+json
+   Cache-Control: no-store
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+   {"detail":"Ask for a delete code and enter it first","instance":"/api/v1/auth/account","status":403,"title":"Forbidden"}
+
+POST /api/v1/auth/session  [origin https://onehintaway.com]  [csrf]
+-> 200
+   Content-Type: application/json
+   Cache-Control: no-store
+   Set-Cookie: __Host-ohw_session=<token>; Path=/; Max-Age=2592000; Expires=<date>; Secure; HttpOnly; SameSite=Lax
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+   {"email":"reader@example.com","purpose":"delete"}
+
+POST /api/v1/auth/sign-out  [origin https://onehintaway.com]  [cookie]  [csrf]
+-> 204
+   Cache-Control: no-store
+   Set-Cookie: __Host-ohw_session=; Path=/; Max-Age=0; Expires=<date>; Secure; HttpOnly; SameSite=Lax
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+
+GET /api/v1/auth/me  [cookie]
+-> 401
+   Content-Type: application/problem+json
+   Cache-Control: no-store
+   {"detail":"Not signed in","instance":"/api/v1/auth/me","status":401,"title":"Unauthorized"}
+
+POST /api/v1/auth/sign-out  [origin https://onehintaway.com]  [csrf]
+-> 204
+   Cache-Control: no-store
+   Set-Cookie: __Host-ohw_session=; Path=/; Max-Age=0; Expires=<date>; Secure; HttpOnly; SameSite=Lax
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+
+POST /api/v1/auth/sign-out-everywhere  [origin https://onehintaway.com]  [csrf]
+-> 401
+   Content-Type: application/problem+json
+   Cache-Control: no-store
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+   {"detail":"Not signed in","instance":"/api/v1/auth/sign-out-everywhere","status":401,"title":"Unauthorized"}
+
+DELETE /api/v1/auth/account  [origin https://onehintaway.com]  [cookie]  [csrf]
+-> 204
+   Cache-Control: no-store
+   Set-Cookie: __Host-ohw_session=; Path=/; Max-Age=0; Expires=<date>; Secure; HttpOnly; SameSite=Lax
+   Access-Control-Allow-Origin: https://onehintaway.com
+   Access-Control-Allow-Credentials: true
+
+GET /api/v1/auth/me  [cookie]
+-> 401
+   Content-Type: application/problem+json
+   Cache-Control: no-store
+   {"detail":"Not signed in","instance":"/api/v1/auth/me","status":401,"title":"Unauthorized"}
+
+=== csp reports ===
+
+POST /api/v1/csp-report
+-> 204
+
+POST /api/v1/csp-report
+-> 204
+
+POST /api/v1/csp-report
+-> 204
+
+=== health ===
+
+GET /actuator/health/readiness
+-> 200
+   Content-Type: application/vnd.spring-boot.actuator.v3+json
+   {"status":"UP"}
+
+GET /api/v1/nothing-here
+-> 404
+   Content-Type: application/problem+json
+   {"detail":"No static resource api/v1/nothing-here.","instance":"/api/v1/nothing-here","status":404,"title":"Not Found"}

@@ -1,0 +1,38 @@
+/* The animated array on the home page. A CSS Module: its class names are local to the components that import it.
+   Tokens (var(--gold) …) and shared classes from app/globals.css are written :global(.name). */
+/* Hero art (components/HeroArt.tsx). */
+.root { width: 100%; max-width: 480px; height: auto; overflow: visible; font-family: var(--mono); }
+.edge { stroke: var(--border-strong); stroke-width: 2; }
+.edge.hot { stroke: var(--gold); stroke-width: 2.5; stroke-dasharray: 6 6; animation: art-dash 1.6s linear infinite; }
+.node circle { fill: var(--card-top); stroke: var(--border-strong); stroke-width: 2; }
+.node text { fill: var(--text-2); font-size: 15px; font-weight: 600; }
+.nodeHot circle { stroke: var(--gold); fill: var(--card-bottom); }
+.nodeHot text { fill: var(--gold-light); }
+.node { animation: art-float 5s ease-in-out infinite; }
+.index { fill: var(--faint); font-size: 12px; }
+.cell { fill: var(--card-top); stroke: var(--border-strong); stroke-width: 1.5; }
+.value { fill: var(--text); font-size: 22px; font-weight: 600; }
+.window rect { fill: var(--active-bg); stroke: var(--gold); stroke-width: 3; }
+.window path { fill: var(--steel); }
+.window text { fill: var(--steel); font-size: 15px; font-weight: 600; }
+.window { animation: art-slide 8s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+.sum { fill: var(--gold-light); font-size: 15px; font-weight: 600; opacity: 0; animation: art-sum 8s linear infinite; }
+.sum0 { opacity: 1; animation-delay: -8s; }
+.sum1 { animation-delay: -6s; }
+.sum2 { animation-delay: -4s; }
+.sum3 { animation-delay: -2s; }
+.k { fill: var(--muted); font-size: 14px; }
+@keyframes art-slide {
+  0%, 20% { transform: translateX(0); }
+  25%, 45% { transform: translateX(74px); }
+  50%, 70% { transform: translateX(148px); }
+  75%, 95% { transform: translateX(222px); }
+  100% { transform: translateX(0); }
+}
+@keyframes art-sum { 0%, 22% { opacity: 1; } 24%, 100% { opacity: 0; } }
+@keyframes art-dash { to { stroke-dashoffset: -24; } }
+@keyframes art-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .window, .node, .edge.hot, .sum { animation: none; }
+}

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cx } from "@/lib/cx";
+import styles from "@/components/account/account.module.css";
 
 // Where the API sends a reader who opened a good confirmation link.
 export const metadata: Metadata = {
@@ -10,12 +12,12 @@ export const metadata: Metadata = {
 
 export default function SubscribedPage() {
   return (
-    <article className="prose subscribed">
+    <article className={cx("prose", styles.subscribed)}>
       <h1 className="chrome">You&apos;re subscribed.</h1>
       <p className="lead">We&apos;ll email you each time a new pattern is posted.</p>
 
-      <div className="subscribed-promise">
-        <p className="subscribed-promise-head">WHAT YOU GET</p>
+      <div className={styles.subscribedPromise}>
+        <p className={styles.subscribedPromiseHead}>WHAT YOU GET</p>
         <p>
           <b>for each</b> new pattern: one email
           <br />
@@ -24,7 +26,7 @@ export default function SubscribedPage() {
       </div>
 
       <p>No need to wait for the first one: everything on the site is already free to read.</p>
-      <p className="subscribed-actions">
+      <p className={styles.subscribedActions}>
         <Link href="/posts/start-here/" className="button">
           Start here
         </Link>

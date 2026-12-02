@@ -18,6 +18,8 @@
   "env": {
     "staging": {
       "name": "onehintaway-staging",
+      // Wrangler attaches this domain (and makes its DNS record) on every deploy.
+      "routes": [{ "pattern": "staging.onehintaway.com", "custom_domain": true }],
       "workers_dev": false,
       "preview_urls": false,
       "assets": {

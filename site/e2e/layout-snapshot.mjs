@@ -15,6 +15,9 @@
 //
 // Options: --pages <regex> (only matching paths), --quick (fewer widths), --browser <path>,
 // --dir <folder> (a copy of out/ to record instead of out/).
+// Live sites: --base <site url> --api <api url> --paths /,/about/,... records the deployed site
+// instead of out/ (e.g. production vs staging). The API is still mocked, so counts are masked,
+// both sites get the same answers and nothing is ever written to a real API.
 // Browser: BROWSER_PATH, else Edge on Windows, else /usr/bin/google-chrome. One browser,
 // one page at a time (Jaga's laptop is shared with work; see the skill's test-run rules).
 // What it does not see: hover and focus styles, animation in motion, real phones, Safari.
@@ -46,14 +49,15 @@ async function capture(outFile) {
     opt("--browser") ??
     process.env.BROWSER_PATH ??
     ["C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "/usr/bin/google-chrome", "/usr/bin/chromium"].find(existsSync);
-  if (!existsSync(OUT)) throw new Error("No out/ folder: run npm run build first");
-  const apiUrl = readApiUrl();
-  const server = await serve();
-  const base = `http://127.0.0.1:${server.address().port}`;
+  const live = opt("--base");
+  if (!live && !existsSync(OUT)) throw new Error("No out/ folder: run npm run build first");
+  const apiUrl = live ? opt("--api", "").replace(/\/$/, "") : readApiUrl();
+  const server = live ? null : await serve();
+  const base = live ? live.replace(/\/$/, "") : `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch({ executablePath: browserPath, ignoreDefaultArgs: ["--hide-scrollbars"] });
   const filter = new RegExp(opt("--pages", "."));
   const quick = args.includes("--quick");
-  const pages = listPages().filter((p) => filter.test(p));
+  const pages = (live ? opt("--paths", "/").split(",") : listPages()).filter((p) => filter.test(p));
   const views = quick
     ? [{ w: 1280, h: 800, theme: "dark" }, { w: 360, h: 800, theme: "light" }]
     : [
@@ -89,7 +93,7 @@ async function capture(outFile) {
 
   let n = 0;
   for (const v of views) {
-    const ctx = await newContext(browser, v, apiUrl, { signedIn: false });
+    const ctx = await newContext(browser, v, apiUrl, { signedIn: false }, base);
     const page = await ctx.newPage();
     let current = "";
     watch(page, () => current);
@@ -104,7 +108,7 @@ async function capture(outFile) {
   for (const s of scenarios(apiUrl)) {
     if (!filter.test(s.page)) continue;
     for (const v of s.views ?? [{ w: 1280, h: 800, theme: "dark" }, { w: 360, h: 800, theme: "light" }]) {
-      const ctx = await newContext(browser, v, apiUrl, s);
+      const ctx = await newContext(browser, v, apiUrl, s, base);
       const page = await ctx.newPage();
       watch(page, () => `${s.name} @${v.w} ${v.theme}`);
       try {
@@ -118,7 +122,7 @@ async function capture(outFile) {
     }
   }
   await browser.close();
-  server.close();
+  server?.close();
   mkdirSync(dirname(outFile), { recursive: true });
   writeFileSync(outFile, JSON.stringify(snap));
   const errorCount = Object.values(snap.errors).reduce((n, l) => n + l.length, 0);
@@ -136,7 +140,7 @@ function readApiUrl() {
   return html.includes("data-acct") ? "http://localhost:8080" : "";
 }
 
-async function newContext(browser, v, apiUrl, s) {
+async function newContext(browser, v, apiUrl, s, base) {
   const ctx = await browser.newContext({
     viewport: { width: v.w, height: v.h },
     colorScheme: v.theme,
@@ -154,8 +158,9 @@ async function newContext(browser, v, apiUrl, s) {
     [v.theme, !!s.signedIn],
   );
   if (apiUrl) await ctx.route(apiUrl + "/**", (route) => mockApi(route, s));
-  // Analytics and fonts from elsewhere never load in a snapshot.
-  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => (route.request().url().startsWith(apiUrl || "\u0000") ? route.fallback() : route.abort()));
+  // Analytics, fonts and anything else from elsewhere never load in a snapshot (nor a real API).
+  const own = (href) => href.startsWith(base + "/") || (!!apiUrl && href.startsWith(apiUrl + "/"));
+  await ctx.route((url) => !own(url.href), (route) => route.abort());
   return ctx;
 }
 

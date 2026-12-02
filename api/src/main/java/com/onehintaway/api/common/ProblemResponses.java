@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Writes a problem body from places that answer before any controller runs (the CSRF and
- * rate-limit interceptors), so every error the API sends has the same shape as the ones
+ * rate-limit interceptors, and {@link ProblemCorsProcessor}), so every error the API sends has the same shape as the ones
  * {@link ApiExceptionHandler} and Spring send: {@code application/problem+json} with
  * {@code status}, {@code title}, {@code detail} and {@code instance}.
  */
@@ -29,11 +29,16 @@ public class ProblemResponses {
 
 	public void write(HttpServletRequest request, HttpServletResponse response, HttpStatus status, String detail)
 			throws IOException {
-		ProblemDetail body = ProblemDetail.forStatusAndDetail(status, detail);
-		body.setInstance(URI.create(request.getRequestURI()));
 		response.setStatus(status.value());
 		response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-		this.json.writeValue(response.getOutputStream(), body);
+		response.getOutputStream().write(body(request, status, detail));
+	}
+
+	/** The problem body alone, for callers that set status and headers themselves. */
+	public byte[] body(HttpServletRequest request, HttpStatus status, String detail) {
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(status, detail);
+		body.setInstance(URI.create(request.getRequestURI()));
+		return this.json.writeValueAsBytes(body);
 	}
 
 }

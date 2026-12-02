@@ -134,6 +134,7 @@ class ApiContractTests {
 			.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"));
 		call(options("/api/v1/search").header(HttpHeaders.ORIGIN, "https://evil.example")
 			.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"));
+		call(post("/api/v1/auth/sign-out").header(HttpHeaders.ORIGIN, "https://evil.example").header("X-OHW-CSRF", "1"));
 		call(options("/api/v1/auth/code").header(HttpHeaders.ORIGIN, SITE)
 			.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
 			.header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "content-type,x-ohw-csrf"));

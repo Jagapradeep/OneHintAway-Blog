@@ -1,10 +1,12 @@
 package com.onehintaway.api.visitor;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.onehintaway.api.common.ProblemResponses;
 import com.onehintaway.api.config.AppProperties;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.ConsumptionProbe;
@@ -31,12 +33,11 @@ import org.springframework.web.servlet.HandlerInterceptor;
 @Component
 public class RateLimitInterceptor implements HandlerInterceptor {
 
-	/** CSP reports from one address: a page with a problem sends a few, never hundreds. */
-	private static final int REPORTS_PER_MINUTE = 20;
-
 	private final VisitorHasher hasher;
 
 	private final AppProperties.Rate rate;
+
+	private final ProblemResponses problems;
 
 	/** Idle buckets are dropped after two hours; the cap keeps a flood of addresses from filling memory. */
 	private final Cache<String, Bucket> buckets = Caffeine.newBuilder()
@@ -44,13 +45,15 @@ public class RateLimitInterceptor implements HandlerInterceptor {
 		.maximumSize(200_000)
 		.build();
 
-	public RateLimitInterceptor(VisitorHasher hasher, AppProperties props) {
+	public RateLimitInterceptor(VisitorHasher hasher, AppProperties props, ProblemResponses problems) {
 		this.hasher = hasher;
 		this.rate = props.rate();
+		this.problems = problems;
 	}
 
 	@Override
-	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
+			throws IOException {
 		String method = request.getMethod();
 		if (!method.equals("POST") && !method.equals("PUT") && !method.equals("DELETE")) {
 			return true;
@@ -62,8 +65,8 @@ public class RateLimitInterceptor implements HandlerInterceptor {
 			return true;
 		}
 		long seconds = Math.max(1, TimeUnit.NANOSECONDS.toSeconds(probe.getNanosToWaitForRefill()));
-		response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
 		response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(seconds));
+		this.problems.write(request, response, HttpStatus.TOO_MANY_REQUESTS, "Too many requests; try again later");
 		return false;
 	}
 
@@ -89,7 +92,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
 			case "admin" -> bucket(this.rate.adminPerMinute(), Duration.ofMinutes(1));
 			case "link" -> bucket(this.rate.linkPerHour(), Duration.ofHours(1));
 			case "subscribe" -> bucket(this.rate.subscribePerHour(), Duration.ofHours(1));
-			case "report" -> bucket(REPORTS_PER_MINUTE, Duration.ofMinutes(1));
+			case "report" -> bucket(this.rate.reportPerMinute(), Duration.ofMinutes(1));
 			default -> bucket(this.rate.countPerMinute(), Duration.ofMinutes(1));
 		};
 	}

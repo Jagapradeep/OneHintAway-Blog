@@ -4,16 +4,15 @@ import java.time.Duration;
 import java.util.Optional;
 
 import com.onehintaway.api.accounts.AccountService.Session;
+import com.onehintaway.api.common.ApiException;
 import com.onehintaway.api.config.AppProperties;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The session cookie: reading it, setting it and clearing it.
@@ -60,7 +59,7 @@ public class SessionCookie {
 	/** The signed-in reader, or 401. */
 	public Session require(HttpServletRequest request, HttpServletResponse response) {
 		return current(request, response)
-			.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not signed in"));
+			.orElseThrow(() -> new ApiException.Unauthorized("Not signed in"));
 	}
 
 	void set(HttpServletResponse response, String token) {

@@ -45,7 +45,7 @@ USER 10001:10001
 EXPOSE 8080
 
 # The JVM sizes its heap from the container's memory limit, not the host's.
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
 
 # Docker marks the container healthy only when the API says it can take traffic
 # (the same endpoint Kubernetes will probe). busybox wget fails on any non-2xx answer.

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { SignInPage } from "@/components/SignInPage";
+import { SignInPage } from "@/components/account/SignInPage";
 import { ACCOUNTS_ON } from "@/lib/site";
+import { cx } from "@/lib/cx";
+import styles from "@/components/account/account.module.css";
 
 export const metadata: Metadata = {
   title: "Sign in | One Hint Away",
@@ -12,7 +14,7 @@ export const metadata: Metadata = {
 export default function SignIn() {
   if (!ACCOUNTS_ON) notFound();
   return (
-    <article className="prose acct-page">
+    <article className={cx("prose", styles.page)}>
       <SignInPage />
     </article>
   );

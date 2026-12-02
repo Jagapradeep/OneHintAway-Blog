@@ -15,7 +15,9 @@
     "export-posts": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/export-posts.mjs",
     "sync-posts": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=../api/.env scripts/export-posts.mjs --push",
     "sync-posts:compose": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=../deploy/compose/.env scripts/export-posts.mjs --push",
-    "add-post": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/add-post.mjs"
+    "add-post": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/add-post.mjs",
+    "e2e:snapshot": "node e2e/layout-snapshot.mjs",
+    "e2e:compare": "node e2e/layout-snapshot.mjs --compare"
   },
   "dependencies": {
     "@mdx-js/loader": "^3.1.1",
@@ -37,6 +39,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "playwright-core": "^1.63.0",
     "typescript": "^5",
     "wrangler": "^4.156.0"
   }

@@ -1,35 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Label } from "@/components/PostList";
-import { PostViews } from "@/components/PostViews";
-import { SlideGallery } from "@/components/SlideGallery";
-import { Visualizer } from "@/components/Visualizer";
+import { MetaIcon } from "@/components/post/MetaIcon";
+import { Label } from "@/components/post/PostList";
+import { PostViews } from "@/components/post/PostViews";
+import { SlideGallery } from "@/components/post/SlideGallery";
+import { Visualizer } from "@/components/visualizer/Visualizer";
 import { API_URL } from "@/lib/api";
 import { ACCOUNTS_ON } from "@/lib/site";
-import { MarkDone } from "@/components/MarkDone";
+import { MarkDone } from "@/components/account/MarkDone";
 import { getAllPosts, getNeighbours, getPost } from "@/lib/posts";
+import { cx } from "@/lib/cx";
+import styles from "./post.module.css";
+
+const LEVEL_CLASS: Record<string, string | undefined> = { easy: styles.levelEasy, medium: styles.levelMedium, hard: styles.levelHard };
 
 type Props = { params: Promise<{ slug: string }> };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const formatDate = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-
-// Small line icons for the post info chips (decorative: the chip text says it all).
-const metaIcons = {
-  date: <><rect x="3" y="4.5" width="14" height="12" rx="2" /><path d="M3 8.5h14M7 2.5v4M13 2.5v4" /></>,
-  slides: <><path d="M10 3 17 7l-7 4-7-4 7-4Z" /><path d="m3 10.5 7 4 7-4" /></>,
-  code: <path d="M7 6 3 10l4 4M13 6l4 4-4 4" />,
-  practice: <><circle cx="10" cy="10" r="7" /><circle cx="10" cy="10" r="3.5" /><circle cx="10" cy="10" r="0.6" /></>,
-};
-function MetaIcon({ name }: { name: keyof typeof metaIcons }) {
-  return (
-    <svg className="post-meta-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      {metaIcons[name]}
-    </svg>
-  );
-}
 
 // One HTML page per post, built ahead of time. Unknown slugs are a 404.
 export function generateStaticParams() {
@@ -75,17 +65,17 @@ export default async function PostPage({ params }: Props) {
   const { default: Body } = await import(`@/content/posts/${post.file}.mdx`);
 
   return (
-    <article className="post">
+    <article className={styles.post} data-page="post">
       {/* 1. Title, pattern, how to recognise it */}
       <header>
-        <p className="post-kicker">
-          <span className="post-kicker-num">{pad(post.number)}</span>
+        <p className={styles.postKicker}>
+          <span className={styles.postKickerNum}>{pad(post.number)}</span>
           <Label>{post.pattern}</Label>
-          {post.section !== post.pattern && <span className="post-kicker-section">{post.section}</span>}
+          {post.section !== post.pattern && <span className={styles.postKickerSection}>{post.section}</span>}
         </p>
         <h1 className="chrome">{post.title}</h1>
-        <p className="post-summary">{post.summary}</p>
-        <ul className="post-meta" aria-label="About this lesson">
+        <p className={styles.postSummary}>{post.summary}</p>
+        <ul className={styles.postMeta} aria-label="About this lesson">
           <li>
             <MetaIcon name="date" />
             <time dateTime={post.published}>{formatDate(post.published)}</time>
@@ -115,13 +105,13 @@ export default async function PostPage({ params }: Props) {
       <SlideGallery number={post.number} slides={post.slides} video={post.video} title={post.title} />
 
       {/* 3–5. Explanation, pseudocode, code tabs, complexity */}
-      <div className="post-body">
+      <div className={styles.postBody}>
         <Body />
       </div>
 
       {/* The pattern on the reader's own input (frontmatter: visualizer) */}
       {post.visualizer && (
-        <section className="post-body post-visualizer">
+        <section className={styles.postBody}>
           <h2>Try it on your own input</h2>
           <Visualizer pattern={post.visualizer} />
         </section>
@@ -129,31 +119,31 @@ export default async function PostPage({ params }: Props) {
 
       {/* 6. Practice */}
       {(post.worked || post.practice.length > 0) && (
-        <section className="practice">
+        <section className={styles.practice}>
           <h2>Practice</h2>
-          <p className="practice-intro">Try these in order. Open the worked example first if you got stuck on the slides.</p>
+          <p className={styles.practiceIntro}>Try these in order. Open the worked example first if you got stuck on the slides.</p>
           <ul>
             {post.worked && (
               <li>
-                <div className="practice-head">
+                <div className={styles.practiceHead}>
                   <a href={post.worked.url} target="_blank" rel="noopener">
                     {post.worked.name}
-                    <span className="practice-arrow" aria-hidden="true">↗</span>
+                    <span className={styles.practiceArrow} aria-hidden="true">↗</span>
                   </a>
-                  <span className="level">worked example</span>
+                  <span className={styles.level}>worked example</span>
                 </div>
               </li>
             )}
             {post.practice.map((p) => (
               <li key={p.url}>
-                <div className="practice-head">
+                <div className={styles.practiceHead}>
                   <a href={p.url} target="_blank" rel="noopener">
                     {p.name}
-                    <span className="practice-arrow" aria-hidden="true">↗</span>
+                    <span className={styles.practiceArrow} aria-hidden="true">↗</span>
                   </a>
-                  {p.level && <span className={`level level-${p.level}`}>{p.level}</span>}
+                  {p.level && <span className={cx(styles.level, LEVEL_CLASS[p.level])}>{p.level}</span>}
                 </div>
-                {p.note && <p className="practice-note">{p.note}</p>}
+                {p.note && <p className={styles.practiceNote}>{p.note}</p>}
               </li>
             ))}
           </ul>
@@ -164,11 +154,11 @@ export default async function PostPage({ params }: Props) {
       {/* Signed-in readers only; nothing is rendered otherwise */}
       {ACCOUNTS_ON && <MarkDone slug={post.slug} />}
 
-      <nav className="post-nav" aria-label="More posts">
+      <nav className={styles.postNav} aria-label="More posts">
         {prev ? (
-          <Link href={`/posts/${prev.slug}/`} className="post-nav-prev">
-            <span className="post-nav-label">← Previous</span>
-            <span className="post-nav-title">
+          <Link href={`/posts/${prev.slug}/`}>
+            <span className={styles.postNavLabel}>← Previous</span>
+            <span className={styles.postNavTitle}>
               {pad(prev.number)} · {prev.title}
             </span>
           </Link>
@@ -176,9 +166,9 @@ export default async function PostPage({ params }: Props) {
           <span />
         )}
         {next && (
-          <Link href={`/posts/${next.slug}/`} className="post-nav-next">
-            <span className="post-nav-label">Next →</span>
-            <span className="post-nav-title">
+          <Link href={`/posts/${next.slug}/`} className={styles.postNavNext}>
+            <span className={styles.postNavLabel}>Next →</span>
+            <span className={styles.postNavTitle}>
               {pad(next.number)} · {next.title}
             </span>
           </Link>

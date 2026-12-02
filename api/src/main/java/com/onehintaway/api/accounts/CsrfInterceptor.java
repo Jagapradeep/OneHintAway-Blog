@@ -1,7 +1,9 @@
 package com.onehintaway.api.accounts;
 
+import java.io.IOException;
 import java.util.List;
 
+import com.onehintaway.api.common.ProblemResponses;
 import com.onehintaway.api.config.AppProperties;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -29,12 +31,16 @@ public class CsrfInterceptor implements HandlerInterceptor {
 
 	private final List<String> origins;
 
-	CsrfInterceptor(AppProperties props) {
-		this.origins = props.corsOrigins();
+	private final ProblemResponses problems;
+
+	CsrfInterceptor(AppProperties props, ProblemResponses problems) {
+		this.origins = props.origins();
+		this.problems = problems;
 	}
 
 	@Override
-	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
+			throws IOException {
 		String method = request.getMethod();
 		if (method.equals("GET") || method.equals("HEAD") || method.equals("OPTIONS")) {
 			return true;
@@ -43,7 +49,7 @@ public class CsrfInterceptor implements HandlerInterceptor {
 		if (origin != null && this.origins.contains(origin) && request.getHeader(HEADER) != null) {
 			return true;
 		}
-		response.setStatus(HttpStatus.FORBIDDEN.value());
+		this.problems.write(request, response, HttpStatus.FORBIDDEN, "This request must come from the site's own pages");
 		return false;
 	}
 

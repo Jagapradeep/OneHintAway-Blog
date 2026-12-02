@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { UnsubscribeLink } from "@/components/UnsubscribeLink";
+import { UnsubscribeLink } from "@/components/account/UnsubscribeLink";
 import { API_URL } from "@/lib/api";
+import { cx } from "@/lib/cx";
+import styles from "@/components/account/account.module.css";
 
 // The page the "Unsubscribe" button in an email opens: /unsubscribe/#token=...
 // The token stays after "#", so it never reaches a server or the analytics script.
@@ -20,7 +22,7 @@ const stashToken = `(function(){var h=location.hash;if(h.indexOf("token=")>-1){w
 export default function UnsubscribePage() {
   if (!API_URL) notFound();
   return (
-    <article className="prose subscribed">
+    <article className={cx("prose", styles.subscribed)}>
       <script dangerouslySetInnerHTML={{ __html: stashToken }} />
       <UnsubscribeLink />
     </article>

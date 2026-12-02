@@ -1,0 +1,127 @@
+# Staging: a second copy of the API and its database on the production server, fenced in so
+# it can never take memory from production. Applied once by deploy/server/03-staging.sh.
+#
+# Four fences:
+#   1. ResourceQuota: everything in the namespace together may never be given more than 608 Mi.
+#   2. LimitRange: a container that names no resources still gets small ones, so the quota
+#      always counts it.
+#   3. PriorityClass below zero: when the server runs short, the kubelet evicts pods using more
+#      than they requested, lowest priority first. Staging requests less than it uses and has
+#      the lowest priority on the server, so it goes first.
+#   4. The CI account for staging can change this namespace only, and cannot change fences 1
+#      and 2 (it has no rights on resourcequotas or limitranges).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: onehintaway-staging
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: onehintaway-staging-low
+value: -1000
+globalDefault: false
+preemptionPolicy: Never
+description: Staging pods. Evicted before anything else when the server runs short of memory.
+---
+# Limits: API 416 Mi + Postgres 128 Mi = 544 Mi, plus 64 Mi for the short-lived pod cert-manager
+# starts here to answer a Let's Encrypt challenge (first deploy, then every ~60 days).
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: staging-budget
+  namespace: onehintaway-staging
+spec:
+  hard:
+    limits.memory: 608Mi
+    requests.memory: 320Mi
+    pods: "4"
+    persistentvolumeclaims: "1"
+    requests.storage: 1Gi
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: staging-defaults
+  namespace: onehintaway-staging
+spec:
+  limits:
+    - type: Container
+      default: { cpu: 200m, memory: 64Mi }
+      defaultRequest: { cpu: 10m, memory: 32Mi }
+---
+# The account the Staging workflow deploys with.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: deployer-staging
+  namespace: onehintaway-staging
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: deployer-staging
+  namespace: onehintaway-staging
+rules:
+  # Named one by one (no "*"), so resourcequotas and limitranges stay out of reach.
+  - apiGroups: [""]
+    resources: [pods, pods/log, services, endpoints, configmaps, secrets, persistentvolumeclaims, events, serviceaccounts]
+    verbs: ["*"]
+  - apiGroups: ["apps"]
+    resources: [deployments, deployments/scale, statefulsets, statefulsets/scale, replicasets]
+    verbs: ["*"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: [ingresses]
+    verbs: ["*"]
+  - apiGroups: ["traefik.io"]
+    resources: [middlewares]
+    verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: deployer-staging
+  namespace: onehintaway-staging
+subjects:
+  - kind: ServiceAccount
+    name: deployer-staging
+    namespace: onehintaway-staging
+roleRef:
+  kind: Role
+  name: deployer-staging
+  apiGroup: rbac.authorization.k8s.io
+---
+# Read-only, cluster-wide: the node's memory, for the workflow's check before staging starts.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: onehintaway-staging-node-reader
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, list]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: [nodes]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: onehintaway-staging-node-reader
+subjects:
+  - kind: ServiceAccount
+    name: deployer-staging
+    namespace: onehintaway-staging
+roleRef:
+  kind: ClusterRole
+  name: onehintaway-staging-node-reader
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: deployer-staging-token
+  namespace: onehintaway-staging
+  annotations:
+    kubernetes.io/service-account.name: deployer-staging
+type: kubernetes.io/service-account-token

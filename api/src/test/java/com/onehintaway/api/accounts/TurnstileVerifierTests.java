@@ -1,5 +1,6 @@
 package com.onehintaway.api.accounts;
 
+import com.onehintaway.api.common.ApiException;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.http.HttpMethod;
@@ -7,7 +8,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.server.ResponseStatusException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -63,8 +63,8 @@ class TurnstileVerifierTests {
 		this.cloudflare.expect(requestTo(SITEVERIFY)).andRespond(withStatus(HttpStatus.BAD_GATEWAY));
 
 		assertThatThrownBy(() -> this.verifier.passed("tok-1", "203.0.113.7"))
-			.isInstanceOfSatisfying(ResponseStatusException.class,
-					(ex) -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
+			.isInstanceOfSatisfying(ApiException.class,
+					(ex) -> assertThat(ex.status()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
 	}
 
 }

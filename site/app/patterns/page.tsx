@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { PatternNav } from "@/components/PatternNav";
-import { PostList } from "@/components/PostList";
+import { PatternNav } from "@/components/post/PatternNav";
+import { PostList } from "@/components/post/PostList";
 import { getPostsByPattern } from "@/lib/posts";
 import { slugify } from "@/lib/sections";
+import styles from "./patterns.module.css";
 
 export const metadata: Metadata = {
   title: "Patterns | One Hint Away",
@@ -17,7 +18,7 @@ export default function PatternsPage() {
 
   return (
     <div className="page-wide">
-      <header className="page-head">
+      <header className={styles.pageHead}>
         <p className="eyebrow">Patterns A to Z</p>
         <h1 className="chrome">Patterns</h1>
         <p className="lead">
@@ -26,13 +27,13 @@ export default function PatternsPage() {
         </p>
       </header>
 
-      <div className="patterns-layout">
+      <div className={styles.patternsLayout}>
         <PatternNav items={items} total={total} />
-        <div className="patterns-content">
+        <div className={styles.patternsContent}>
           {groups.map(({ pattern, posts }) => (
             <section
               key={pattern}
-              className="pattern-section"
+              className={styles.patternSection}
               id={slugify(pattern)}
               tabIndex={-1}
               aria-labelledby={`${slugify(pattern)}-title`}

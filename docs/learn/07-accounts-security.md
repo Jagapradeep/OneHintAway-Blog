@@ -66,8 +66,8 @@ than 15 minutes. A borrowed laptop with an old session can't delete you.
 | `api/.../config/WebConfig.java` | credentialed CORS only for the account paths, exact origins |
 | `api/src/test/.../AccountIntegrationTests.java` | every rule above, as a test (chapter 8) |
 | `api/.../accounts/TurnstileVerifier.java`, `HumanCheck.java` | the call to Cloudflare's `siteverify`; off when no secret is set; fails closed (503) when Cloudflare can't be reached |
-| `site/lib/account.ts`, `site/components/SignInForm.tsx` | the site's side: two steps, `autocomplete="one-time-code"` |
-| `site/components/HumanCheck.tsx` | loads Turnstile only while a sign-in form is open; one fresh token per request |
+| `site/lib/account.ts`, `site/components/account/SignInForm.tsx` | the site's side: two steps, `autocomplete="one-time-code"` |
+| `site/components/account/HumanCheck.tsx` | loads Turnstile only while a sign-in form is open; one fresh token per request |
 | `site/app/privacy/page.tsx` | what's stored, in plain words for readers |
 
 ## 🛠 Try it (30 min)

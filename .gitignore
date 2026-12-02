@@ -15,3 +15,7 @@ post-kit/tools/node_modules/
 
 # build artifacts
 build/
+
+# layout snapshots (site/e2e/layout-snapshot.mjs)
+.snap/
+

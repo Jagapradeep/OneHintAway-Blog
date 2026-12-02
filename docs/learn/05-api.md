@@ -23,10 +23,11 @@ HTTP request
   └► Tomcat (embedded web server, port 8080)
       └► Spring MVC DispatcherServlet  ── finds the controller method by path and verb
           ├► CORS rules (WebConfig)     ── which websites may read the answer in a browser
-          ├► CsrfInterceptor            ── account paths only: right Origin + X-OHW-CSRF header, else 403
-          ├► RateLimitInterceptor       ── a token bucket per caller per group, else 429 + Retry-After
-          └► @RestController method     ── validates input, does one thing
-              └► JdbcClient (plain SQL) or a JPA repository ──► PostgreSQL
+          ├► CsrfInterceptor            ── account paths only: right Origin + X-OHW-CSRF header, else 403 (problem JSON)
+          ├► RateLimitInterceptor       ── a token bucket per caller per group, else 429 + Retry-After (problem JSON)
+          └► @RestController method     ── validates input, maps HTTP, nothing else
+              └► @Service                ── the rules; throws ApiException (→ problem JSON)
+                  └► repository: JdbcClient (plain SQL) or Spring Data JPA ──► PostgreSQL
 ```
 
 **Packages by feature, not by layer.** Everything about stats is in `stats/`, everything about
@@ -54,8 +55,8 @@ All under `api/src/main/java/com/onehintaway/api/` unless stated.
 | `config/WebConfig.java` | CORS for `/api/**`, the two interceptors and their paths |
 | `visitor/RateLimitInterceptor.java` | Bucket4j buckets in a Caffeine cache, keyed on the hashed address |
 | `visitor/VisitorHasher.java` | SHA-256 of salt + day + address + browser name: a visitor id that changes daily |
-| `stats/StatsController.java` | `POST …/views`, `POST …/copies`, `GET …/stats` with single-statement SQL |
-| `posts/SearchController.java` | full-text search (chapter 6) |
+| `stats/StatsController.java` → `StatsService.java` → `StatsRepository.java` | `POST …/views`, `POST …/copies`, `GET …/stats`: the controller maps HTTP, the service checks the post exists, the repository runs single-statement SQL |
+| `posts/SearchService.java`, `SearchRepository.java` | full-text search (chapter 6): the service prepares the words, the repository holds the one SQL statement |
 | `subscribers/` | `MailSender` + two implementations, `MailConfig`, the double opt-in flow |
 | `accounts/` | sign-in, sessions, CSRF (chapter 7) |
 | `ApiApplication.java` | the main class, and the `Clock` bean |
@@ -202,7 +203,7 @@ correct under concurrency.
 > "Walk me through what happens when the site counts a view." The browser POSTs to
 > `/api/v1/posts/{slug}/views` with no body (so no CORS preflight). The rate-limit interceptor
 > takes a token from the caller's bucket (60, refilling one a second). The controller hashes salt, day, address and user
-> agent into a visitor id and runs one `INSERT … ON CONFLICT DO NOTHING`. A repeat view hits the
+> agent into a visitor id; `StatsService` checks the post exists and `StatsRepository` runs one `INSERT … ON CONFLICT DO NOTHING`. A repeat view hits the
 > primary key and does nothing. No read-then-write, so two simultaneous requests can't
 > double-count, and no raw IP is ever stored.
 

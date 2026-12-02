@@ -10,6 +10,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { API_URL } from "@/lib/api";
+import type { Me, Progress, SignedInAnswer, SubscriberStatus } from "@/lib/api-types";
 import { ACCOUNT_FLAG, ACCOUNTS_ON } from "@/lib/site";
 import type { SignIn } from "@/visualizer/access.ts";
 
@@ -86,9 +87,9 @@ function signedOut() {
 // After signing in: the finished lessons and whether the reader gets new patterns by email.
 async function loadProgress() {
   const [res, news] = await Promise.all([call("GET", "/api/v1/progress"), call("GET", "/api/v1/subscribers/me")]);
-  const done = (res.json as { done?: unknown } | null)?.done;
-  if (res.status === 200 && Array.isArray(done)) set({ done: new Set(done as string[]) });
-  const subscribed = (news.json as { subscribed?: unknown } | null)?.subscribed;
+  const done = (res.json as Partial<Progress> | null)?.done;
+  if (res.status === 200 && Array.isArray(done)) set({ done: new Set(done.filter((s): s is string => typeof s === "string")) });
+  const subscribed = (news.json as Partial<SubscriberStatus> | null)?.subscribed;
   if (news.status === 200 && typeof subscribed === "boolean") set({ news: subscribed });
 }
 
@@ -157,7 +158,7 @@ function check(withProgress = true): Promise<void> {
 async function ask(withProgress: boolean) {
   const was = state.email;
   const me = await call("GET", "/api/v1/auth/me");
-  const email = (me.json as { email?: unknown } | null)?.email;
+  const email = (me.json as Partial<Me> | null)?.email;
   if (me.status === 200 && typeof email === "string") {
     set({ ready: true, email, down: false });
     if (withProgress || email !== was) void loadProgress();
@@ -230,7 +231,7 @@ function codeResult(status: number): CodeResult {
 
 // Sign in and register are the same request: the API emails a 6-digit code. It answers
 // the same way whether or not the address has an account. `turnstile` is the token from
-// components/HumanCheck.tsx (left out when no check is configured).
+// components/account/HumanCheck.tsx (left out when no check is configured).
 export async function requestCode(email: string, turnstile?: string): Promise<CodeResult> {
   return codeResult((await call("POST", "/api/v1/auth/code", { email, turnstile })).status);
 }
@@ -246,7 +247,7 @@ export async function requestDeleteCode(): Promise<CodeResult> {
 // (the API does not say which); a code dies after five wrong tries.
 export async function enterCode(email: string, code: string): Promise<"in" | "delete" | "wrong" | "down"> {
   const res = await call("POST", "/api/v1/auth/session", { email, code });
-  const body = res.json as { email?: unknown; purpose?: unknown } | null;
+  const body = res.json as Partial<SignedInAnswer> | null;
   if (res.status === 200 && typeof body?.email === "string") {
     flag(true);
     set({ ready: true, email: body.email, down: false });

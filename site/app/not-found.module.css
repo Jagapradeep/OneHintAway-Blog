@@ -1,0 +1,4 @@
+/* The 404 page. A CSS Module: its class names are local to the components that import it.
+   Tokens (var(--gold) …) and shared classes from app/globals.css are written :global(.name). */
+.notFound { padding-top: 48px; }
+.code { font-family: var(--mono); font-weight: 600; color: var(--gold); letter-spacing: 0.1em; }

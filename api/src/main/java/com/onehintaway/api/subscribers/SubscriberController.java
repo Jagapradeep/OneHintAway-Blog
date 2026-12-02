@@ -37,7 +37,7 @@ class SubscriberController {
 	SubscriberController(SubscriberService service, SessionCookie cookie, AppProperties props) {
 		this.service = service;
 		this.cookie = cookie;
-		this.siteUrl = props.siteUrl().replaceAll("/+$", "");
+		this.siteUrl = props.siteBase();
 	}
 
 	record SignUp(@NotBlank @Email @Size(max = 254) String email) {

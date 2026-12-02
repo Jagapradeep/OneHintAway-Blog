@@ -57,6 +57,15 @@ services:
       - "127.0.0.1:${API_PORT:-8080}:8080"
     networks: [backend]
     # Health check: the HEALTHCHECK in api/Dockerfile (readiness endpoint).
+    # Same limits as on the cluster: a read-only root with a writable /tmp, no capabilities,
+    # no privilege gain, and the memory cap the JVM sizes its heap from.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    # The API finishes requests for up to 20 s on SIGTERM (server.shutdown=graceful).
+    stop_grace_period: 30s
 
   umami:
     image: ghcr.io/umami-software/umami:3.5.0

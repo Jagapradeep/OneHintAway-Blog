@@ -1,12 +1,18 @@
 package com.onehintaway.api.config;
 
 import com.onehintaway.api.accounts.CsrfInterceptor;
+import com.onehintaway.api.common.ProblemCorsProcessor;
+import com.onehintaway.api.common.ProblemResponses;
 import com.onehintaway.api.visitor.RateLimitInterceptor;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.servlet.handler.AbstractHandlerMapping;
 
 @Configuration
 class WebConfig implements WebMvcConfigurer {
@@ -35,7 +41,7 @@ class WebConfig implements WebMvcConfigurer {
 	 */
 	@Override
 	public void addCorsMappings(CorsRegistry registry) {
-		String[] origins = this.props.corsOrigins().toArray(String[]::new);
+		String[] origins = this.props.origins().toArray(String[]::new);
 		// Browsers send CSP reports on their own, sometimes with Origin "null". They carry
 		// nothing secret and change nothing but a counter, so any origin may send one.
 		registry.addMapping("/api/v1/csp-report")
@@ -52,9 +58,26 @@ class WebConfig implements WebMvcConfigurer {
 				.maxAge(3600);
 		}
 		registry.addMapping("/api/**")
-			.allowedOrigins(this.props.corsOrigins().toArray(String[]::new))
+			.allowedOrigins(origins)
 			.allowedMethods("GET", "POST")
 			.maxAge(3600);
+	}
+
+	/**
+	 * A refused origin gets problem JSON like every other error (see {@link ProblemCorsProcessor}).
+	 * Static, and the helper looked up lazily, so this post-processor doesn't pull beans in early.
+	 */
+	@Bean
+	static BeanPostProcessor problemCorsProcessor(ObjectProvider<ProblemResponses> problems) {
+		return new BeanPostProcessor() {
+			@Override
+			public Object postProcessAfterInitialization(Object bean, String beanName) {
+				if (bean instanceof AbstractHandlerMapping mapping) {
+					mapping.setCorsProcessor(new ProblemCorsProcessor(problems));
+				}
+				return bean;
+			}
+		};
 	}
 
 	@Override

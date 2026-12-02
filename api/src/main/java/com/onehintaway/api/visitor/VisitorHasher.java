@@ -1,12 +1,9 @@
 package com.onehintaway.api.visitor;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.HexFormat;
 
+import com.onehintaway.api.common.Tokens;
 import com.onehintaway.api.config.AppProperties;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -49,14 +46,7 @@ public class VisitorHasher {
 	}
 
 	private String sha256(String address, String agent) {
-		try {
-			MessageDigest digest = MessageDigest.getInstance("SHA-256");
-			String input = this.salt + '\n' + today() + '\n' + address + '\n' + agent;
-			return HexFormat.of().formatHex(digest.digest(input.getBytes(StandardCharsets.UTF_8)));
-		}
-		catch (NoSuchAlgorithmException ex) {
-			throw new IllegalStateException(ex);
-		}
+		return Tokens.sha256(this.salt + '\n' + today() + '\n' + address + '\n' + agent);
 	}
 
 }

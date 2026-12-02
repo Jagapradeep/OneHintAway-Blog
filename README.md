@@ -293,6 +293,8 @@ A fully static site: Next.js builds plain HTML, CSS and JS into `out/`, and Clou
 | Light and dark themes | `ThemeToggle`, no flash on load |
 | SEO | Generated `sitemap.xml` and `robots.txt` |
 | A post can't drift from the format | `scripts/check-posts.mjs` runs as `prebuild`: sections, code languages, practice links, file sizes and video sizes are checked, and a bad post fails the build |
+| Components by feature, styles beside them | `components/layout`, `account`, `search`, `post`, `home`, `visualizer`; each has a CSS Module, so class names can't clash across the site. `app/globals.css` keeps only the theme tokens, base elements, post prose and a few shared classes |
+| A refactor can't change what readers see | `npm run e2e:snapshot` records every element's box, text and computed style on every page (5 sizes, both themes) and in the interactive states, with the API mocked; `npm run e2e:compare` lists any difference |
 
 ```bash
 cd site
@@ -312,11 +314,11 @@ Readers step through an algorithm on their own numbers at [`/visualize/`](https:
 | Piece | What it does |
 | --- | --- |
 | `visualizer/patterns/<id>.ts` | The algorithm as a generator that yields one step at a time: a list of typed pictures (array with pointers and a window, stack, tree, map, bars, grid, linked list), named values, one sentence of narration and the pseudocode line. No DOM. |
-| `components/VisualizerPlayer.tsx` | Draws any pattern's steps. Motion is CSS transforms only. One-screen layout: input on top, picture left, pseudocode right scrolling in its own box; tabs on phones. |
+| `components/visualizer/VisualizerPlayer.tsx` | Draws any pattern's steps. Motion is CSS transforms only. One-screen layout: input on top, picture left, pseudocode right scrolling in its own box; tabs on phones. |
 | `post-kit/viz/<id>/ref.py` | The same algorithm in Python with a brute force and 1,000+ test inputs. `npm run viz-fixtures` saves its answers, so the cloud build never needs Python. |
 | `scripts/check-visualizer.mjs` | Fails the build unless TypeScript and Python agree on every input, every step obeys the schema and the pattern's own rules, the example's trace matches step for step, and the pseudocode equals the post's. |
 
-Each pattern ships as its own small chunk (about 2 KB gzipped) beside the player (about 4 KB), loaded only on pages that show one; a post without a player carries only a few hundred bytes for it (`components/VisualizerSlot.tsx`). Patterns today: 35, from two pointers to fast and slow pointers (`visualizer/registry.ts` is the list). Seven kinds of picture: array, stack, tree (a binary-search tree lined up with the array, or a compact decision tree for backtracking), map, bars, grid and linked list (arrows that turn or loop back, pointers that can stand on none). Adding one is two files and two list entries: see [`post-kit/README.md`](post-kit/README.md#website-visualizer-step-by-step).
+Each pattern ships as its own small chunk (about 2 KB gzipped) beside the player (about 4 KB), loaded only on pages that show one; a post without a player carries only a few hundred bytes for it (`components/visualizer/VisualizerSlot.tsx`). Patterns today: 35, from two pointers to fast and slow pointers (`visualizer/registry.ts` is the list). Seven kinds of picture: array, stack, tree (a binary-search tree lined up with the array, or a compact decision tree for backtracking), map, bars, grid and linked list (arrows that turn or loop back, pointers that can stand on none). Adding one is two files and two list entries: see [`post-kit/README.md`](post-kit/README.md#website-visualizer-step-by-step).
 
 **Sign in to play (when accounts are on, as on the live site).** With `NEXT_PUBLIC_ACCOUNTS=on`, the player plays only for a signed-in reader, on every pattern, free or paid. A signed-out reader still gets the title, the problem, the one-line idea and the pseudocode, all in the built HTML, and in place of the player a card, "Sign in to try it on your own input", with a Sign in button that opens the header's sign-in panel. After the code is typed in, the card turns into the player on the same page with no reload, and other open tabs follow. In the gallery, each card shows a small padlock in its corner (the same mark can later stand for a paid pattern). Signed-out readers never download the player or pattern chunks. The gate fails open: if the API is down or the sign-in check gets no answer within its 8-second timeout, the player shows. While the check runs, the space is kept at about the player's height and the card is not shown. The rule is one function, `canPlay()` in `visualizer/access.ts`, which then applies the free and paid tiers as before (`PAYWALL_ON` is still off). With accounts off, the visualizer is built exactly as before.
 
@@ -402,6 +404,8 @@ The site reads one build-time setting, `NEXT_PUBLIC_API_URL` (set in production)
 Every call goes through [`site/lib/api.ts`](site/lib/api.ts), which gives up after four seconds and returns nothing instead of throwing. So with the API slow, failing or gone, a post page looks exactly like a page with no count, search says it isn't available right now, and no error reaches the screen.
 
 ### How it is tested
+
+The code is layered: thin controllers (HTTP only), services (the rules, and `ApiException` for every failure, turned into one problem-JSON shape by `ApiExceptionHandler`), repositories (all SQL). `ApiContractTests` walks every endpoint and compares status, headers and body with the committed transcript `src/test/resources/api-contract.txt`, so a refactor can't change one byte the site sees.
 
 `./mvnw verify` starts a throwaway PostgreSQL 16 in Docker (Testcontainers), applies the real migrations and calls every endpoint: counting once per visitor, the stored hash holding no address, per-language copies, search by word and by half-typed title, the sync's token and delete rules, the whole double opt-in, the rate limit, CORS and the probes. Accounts have their own test class: the whole sign-in flow, expired, reused and wrong codes, a code for another address, a code dying after five wrong tries, a copied cookie after sign out and after sign out everywhere, session renewal, every CSRF refusal, progress, and deleting an account. GitHub Actions runs the same command on every push that touches `api/`.
 

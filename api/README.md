@@ -26,6 +26,31 @@ Stop the database with `docker compose stop`; `docker compose down -v` also dele
 Docker must be running: the tests start their own throwaway PostgreSQL 16 and never touch the
 one from `compose.yaml`. The first run downloads the Postgres image.
 
+`ApiContractTests` compares every endpoint's answer (status, the headers the site relies on, the
+whole body) with `src/test/resources/api-contract.txt`. When it fails, read
+`target/api-contract.actual.txt`: if the change was meant, copy it over the golden file and change
+the site and the API contract in the onehintaway-blog skill in the same commit.
+
+## How the code is laid out
+
+```
+com.onehintaway.api
+  common/        ApiException (+ subclasses per status), ApiExceptionHandler, ProblemResponses (problem JSON from
+                 the CSRF and rate-limit interceptors), Slugs, Tokens, Emails
+  config/        AppProperties (every app.* setting), WebConfig (CORS, interceptors), AdminToken
+  mail/          MailSender, ResendMailSender, LoggingMailSender, MailConfig
+  posts/         PostService, PostRepository (JPA), SearchService, SearchRepository, sync + search controllers
+  stats/         StatsService, StatsRepository, StatsController
+  accounts/      AccountService (rules) + LoginCodeRepository, SessionRepository; ProgressService/Repository;
+                 SessionCookie, CsrfInterceptor, HumanCheck (Turnstile); AuthController, ProgressController
+  subscribers/   SubscriberService, Subscriber (JPA), SubscriberController
+  reports/       CspReportParser, CspReportRepository, CspReportController
+  visitor/       VisitorHasher, RateLimitInterceptor
+```
+
+Controllers only read the request and shape the answer. Services hold the rules and throw
+`ApiException.NotFound`, `.Unauthorized`, `.Gone`… Repositories hold every SQL statement.
+
 ## Sign in locally
 
 Accounts need no setup beyond the steps above. With `RESEND_API_KEY` blank, no email is

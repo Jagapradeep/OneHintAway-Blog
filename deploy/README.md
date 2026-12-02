@@ -7,8 +7,8 @@ the course that teaches the whole project, top to bottom, is in [docs/learn/](..
 | Folder | What it is |
 | --- | --- |
 | `compose/` | The whole stack in Docker Compose, for the laptop |
-| `helm/onehintaway/` | The Helm chart: API, PostgreSQL, Umami, ingress, nightly backup. Used on the laptop (k3d) and on the server |
-| `server/` | One-time server setup: hardening, k3s, cluster-level objects, monitoring values |
+| `helm/onehintaway/` | The Helm chart: API, PostgreSQL, Umami, ingress, nightly backup. Used on the laptop (k3d), in production and in staging (`values-staging.yaml`) |
+| `server/` | One-time server setup: hardening, k3s, cluster-level objects, monitoring values, staging |
 | `scripts/create-secret.sh` | Creates the chart's Secret from an env file (laptop) |
 
 ## What runs where
@@ -19,6 +19,8 @@ the course that teaches the whole project, top to bottom, is in [docs/learn/](..
 | `api.onehintaway.com` | The API: only `/api` and `/actuator/health` are public | Server, namespace `onehintaway` |
 | `stats.onehintaway.com` | Umami analytics | Server, namespace `onehintaway` |
 | `grafana.onehintaway.com` | Dashboards and alerts; **off by default** (see "Grafana on and off") | Server, namespace `monitoring` |
+| `staging.onehintaway.com` | The site built from the `staging` branch, not indexed | Cloudflare (Worker `onehintaway-staging`) |
+| `api-staging.onehintaway.com` | The API from the `staging` branch; **off by default** (see "Staging") | Server, namespace `onehintaway-staging` |
 
 **Security headers.** The site's are in `out/_headers`, written by `site/scripts/write-headers.mjs`
 at every build and applied by Cloudflare. The API's and Umami's come from the Traefik middlewares
@@ -101,6 +103,89 @@ helm -n onehintaway rollback onehintaway <REVISION> --wait
 ```
 
 Then revert the bad commit, or the next push deploys it again.
+
+## Staging
+
+Try a change for real before it reaches `main`: push it to the `staging` branch, test it on
+`https://staging.onehintaway.com`, then open a pull request to `main`. Free: the site's copy
+runs on Cloudflare, the API's copy on the production server.
+
+**How production stays safe.** Staging lives in its own namespace with a hard budget of 608 Mi
+(`deploy/server/staging.yaml`), its own database and its own secrets. Its pods have the lowest
+priority on the server and ask for less memory than they use, so if memory runs short the
+kubelet evicts staging first. The workflow refuses to start staging when the server has less
+than 700 MiB free, and it is stopped every night. The API there runs with a fixed 160 MB heap
+(measured peak 362 MiB under load; Postgres 70 MiB).
+
+| Do | How |
+| --- | --- |
+| Start or update it | Push to `staging` (or Actions → Staging → Run workflow → `up`). Tests, image, deploy, posts copied in: ~8 minutes |
+| Stop it | Actions → Staging → Run workflow → `down`. Also happens every night at 02:11 IST. The data stays |
+| See it | `kubectl -n onehintaway-staging get pods`, `kubectl -n onehintaway-staging logs deploy/api` |
+| Ship it | Pull request `staging` → `main`, merge. The **API** workflow deploys production as usual |
+| Start over with an empty database | Stop it, then `kubectl -n onehintaway-staging delete pvc data-postgres-0` |
+
+Refused with "Not enough free memory"? Production is untouched. Check `kubectl top pods -A`;
+stop whatever you started by hand (Grafana), or test on the laptop instead (last section).
+
+Staging shares the server's CPU (two cores) with production: a load test there slows
+production down. Don't load-test staging; use the laptop for that. Emails from staging are
+real (same Resend account), so sign up with your own addresses only.
+
+### Set it up (once)
+
+1. **Server** (Git Bash, repository root):
+   ```bash
+   scp deploy/server/staging.yaml root@<ip>:/root/staging.yaml
+   ssh root@<ip> 'bash -s' < deploy/server/03-staging.sh
+   ```
+   It makes the fenced namespace, `/root/onehintaway-staging.env` (new random secrets; the Resend
+   and Turnstile keys are copied from production) and `/root/onehintaway-staging-deployer.yaml`.
+2. **GitHub secrets**, copied straight from the server without showing them:
+   ```bash
+   ssh root@<ip> cat /root/onehintaway-staging-deployer.yaml | gh secret set KUBE_CONFIG_STAGING
+   ssh root@<ip> "sed -n 's/^ADMIN_TOKEN=//p' /root/onehintaway-staging.env" | gh secret set ADMIN_TOKEN_STAGING
+   ```
+   (No `gh`? Print each on the server and paste it under GitHub → Settings → Secrets → Actions.)
+3. **DNS** (Cloudflare → onehintaway.com → DNS): `A api-staging` → the server's address, proxy
+   **off** (grey cloud), like `api`.
+4. **Cloudflare Worker** (Workers & Pages → Create → Import a repository → this repo):
+   name `onehintaway-staging`, root directory `site`, production branch `staging`, build command
+   `npm run build`, deploy command `npx wrangler deploy --env staging`, build variables
+   `NEXT_PUBLIC_SITE_ENV=staging`, `NEXT_PUBLIC_API_URL=https://api-staging.onehintaway.com`,
+   `NEXT_PUBLIC_ACCOUNTS=on` (plus `NEXT_PUBLIC_TURNSTILE_SITE_KEY` if production has it). Then
+   Settings → Domains & Routes → add `staging.onehintaway.com`. A subdomain, not a workers.dev
+   address: the sign-in cookie is only sent to the API from the same site.
+5. **Production Worker** `onehintaway` → Settings → Build → turn off builds for non-production
+   branches, so pushes to `staging` don't make preview versions of production.
+6. **Turnstile** (if used): add `staging.onehintaway.com` to the widget's hostnames.
+7. **The branch.** Uncommitted work comes along to a new branch, so this puts it on `staging` and
+   leaves `main` (and production) alone:
+   ```bash
+   git switch -c staging
+   git status                      # check nothing secret is listed (.env files are ignored)
+   git add -A && git commit -m "..." && git push -u origin staging
+   ```
+   The push starts the first staging deploy and the staging site build. Do steps 1 to 6 first,
+   or the deploy fails for lack of secrets.
+8. **Only the workflow file on `main`.** GitHub shows "Run workflow" (`up` / `down`) and runs the
+   nightly stop only for workflows on the default branch. The file deploys to staging only, so
+   this one commit to `main` changes nothing in production:
+   ```bash
+   git switch main
+   git checkout staging -- .github/workflows/staging.yml
+   git commit -m "Staging workflow" && git push
+   git switch staging
+   ```
+   Until then, stop staging from the laptop, on the `staging` branch (Helm, not `kubectl scale`,
+   so the next deploy doesn't clash over who owns the replica count):
+   ```bash
+   helm upgrade onehintaway deploy/helm/onehintaway -n onehintaway-staging --reuse-values \
+     --set api.replicas=0 --set postgres.replicas=0 --wait
+   ```
+
+`NEXT_PUBLIC_SITE_ENV=staging` makes the site tell search engines to stay away (`robots.txt`,
+a `noindex` meta tag and an `X-Robots-Tag` header), so the copy never competes with the real site.
 
 ## Backups
 

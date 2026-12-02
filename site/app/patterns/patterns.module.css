@@ -1,0 +1,21 @@
+/* The patterns page. A CSS Module: its class names are local to the components that import it.
+   Tokens (var(--gold) …) and shared classes from app/globals.css are written :global(.name). */
+.patternSection { scroll-margin-top: calc(var(--header-h) + 20px); }
+
+/* ---------- Patterns page ---------- */
+.pageHead { padding: 16px 0 8px; }
+.pageHead :global(.lead) { margin-bottom: 0; }
+.patternsLayout {
+  display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 40px; align-items: start; margin-top: 32px;
+}
+
+.patternSection { margin-bottom: 40px; border-radius: var(--radius); }
+.patternSection:focus { outline: none; }
+.patternSection:focus-visible { outline: 2px solid var(--gold); outline-offset: 8px; }
+/* No filler under the last pattern: near the page end PatternNav highlights by click or by reaching the bottom. */
+.patternsContent > .patternSection:last-child { margin-bottom: 0; }
+@media (max-width: 960px) {
+
+  .patternsLayout { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 20px; }
+  .patternSection { scroll-margin-top: calc(var(--header-h) + 76px); }
+}

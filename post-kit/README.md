@@ -326,7 +326,7 @@ Each step is a complete picture, not a change from the step before, so the playe
 
 States are the slides' own: `gold` (the current focus), `steel` (done or compared), `dim` (out of play), `plain`, plus `ghost` and `dash` (an empty slot, value `""`) for cells. Keep each `id` the same from step to step: that is how the player slides a pointer or pops a stack item instead of redrawing it.
 
-**Adding a kind of picture:** one member of the `View` union and one generic check in `site/visualizer/schema.ts` (wired into `checkStep`), one component in `site/components/views/` (lazily loaded), one branch in `VisualizerPlayer.tsx`'s `step.views.map`, the numbers it shows in `_lib.ts`'s `facts()`, and the same shape from a `viz_steps()` in the first pattern's `ref.py`.
+**Adding a kind of picture:** one member of the `View` union and one generic check in `site/visualizer/schema.ts` (wired into `checkStep`), one component in `site/components/visualizer/views/` (lazily loaded), one branch in `VisualizerPlayer.tsx`'s `step.views.map`, the numbers it shows in `_lib.ts`'s `facts()`, and the same shape from a `viz_steps()` in the first pattern's `ref.py`.
 
 ### What is still separate, and what is planned
 

@@ -1,0 +1,28 @@
+/* The opening band (components/ui/Hero.tsx). A CSS Module: class names are local.
+   Tokens (var(--gold) …) and shared classes from app/globals.css are written :global(.name). */
+.hero {
+  position: relative; isolation: isolate;
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); align-items: center; gap: 40px;
+  padding: 40px 0 32px;
+}
+/* Background graphics: a dot grid fading out around the art, plus two soft glows. Full width. */
+.hero::before, .hero::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  top: -100px; bottom: -40px; left: 50%; width: 100vw; transform: translateX(-50%);
+}
+.hero::before {
+  background-image: radial-gradient(var(--dot) 1.2px, transparent 1.6px);
+  background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(ellipse 60% 70% at 70% 45%, #000 20%, transparent 75%);
+  mask-image: radial-gradient(ellipse 60% 70% at 70% 45%, #000 20%, transparent 75%);
+}
+.hero::after {
+  background:
+    radial-gradient(420px 320px at 72% 40%, var(--glow-gold), transparent 70%),
+    radial-gradient(520px 380px at 18% 20%, var(--glow-steel), transparent 70%);
+}
+.hero h1 { font-size: clamp(2.3rem, 1.6rem + 3.6vw, 4rem); margin-bottom: 18px; line-height: 1.06; }
+.hero :global(.lead) { margin: 0 0 28px; }
+@media (max-width: 960px) {
+  .hero { grid-template-columns: 1fr; gap: 24px; padding-top: 24px; }
+}

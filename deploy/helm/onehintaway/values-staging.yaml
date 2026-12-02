@@ -1,0 +1,64 @@
+# Staging: the same chart on the same server, in namespace onehintaway-staging, for testing a
+# branch before it reaches main. Applied on top of values.yaml by .github/workflows/staging.yml:
+#   helm upgrade --install onehintaway deploy/helm/onehintaway -n onehintaway-staging \
+#     -f deploy/helm/onehintaway/values-staging.yaml --set api.image.tag=<git SHA>
+#
+# Memory budget (measured on 2 December 2026, 20 parallel clients for 6 minutes, ~1,150 requests
+# a second): API peak 362 MiB with the JVM settings below, Postgres peak 70 MiB. Limits add up to
+# 544 Mi, the namespace quota in deploy/server/staging.yaml. Requests sit below the limits on
+# purpose: under memory pressure the kubelet evicts first the pods using more than they asked
+# for, lowest priority first, and that is staging, never production.
+#
+# Staging is off between test sessions (replicas 0, see deploy/README.md "Staging"): it then uses
+# no memory at all, and the database volume keeps its data.
+
+priorityClassName: onehintaway-staging-low
+
+api:
+  image:
+    repository: ghcr.io/jagapradeep/onehintaway-api
+  replicas: 1
+  strategy: Recreate               # the quota has no room for a second API pod during a deploy
+  host: api-staging.onehintaway.com
+  corsOrigins: https://staging.onehintaway.com
+  publicUrl: https://api-staging.onehintaway.com
+  siteUrl: https://staging.onehintaway.com
+  # A fixed 160 MB heap: about 200 MB of the JVM lives outside the heap (classes, interned
+  # strings, compiled code), so a heap sized from the limit would overrun it. C1 only and a
+  # 40 MB code cache keep compiled code small; Serial GC has the least overhead on one core.
+  javaToolOptions: >-
+    -Xms160m -Xmx160m -XX:ReservedCodeCacheSize=40m -XX:TieredStopAtLevel=1 -Xss512k
+    -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+  extraEnv:
+    - { name: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE, value: "3" }
+    - { name: SERVER_TOMCAT_THREADS_MAX, value: "20" }
+    - { name: MALLOC_ARENA_MAX, value: "2" }
+  resources:
+    requests: { cpu: 50m, memory: 160Mi }
+    limits: { cpu: 500m, memory: 416Mi }
+
+postgres:
+  replicas: 1
+  storage: 1Gi
+  settings:
+    shared_buffers: 32MB
+    max_connections: "20"
+    work_mem: 2MB
+    maintenance_work_mem: 16MB
+    effective_cache_size: 64MB
+  resources:
+    requests: { cpu: 25m, memory: 64Mi }
+    limits: { cpu: 500m, memory: 128Mi }
+
+# Not in staging: analytics, backups, Prometheus scraping. Staging data is test data.
+umami:
+  enabled: false
+backup:
+  enabled: false
+metrics:
+  serviceMonitor: false
+
+ingress:
+  tls:
+    enabled: true
+    clusterIssuer: letsencrypt

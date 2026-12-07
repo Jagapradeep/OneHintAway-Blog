@@ -488,5 +488,94 @@
       "o(log n)",
       "coding interview"
     ]
+  },
+  "thumbs": {
+    "label": "BIG-O",
+    "long": [
+      {
+        "name": "grow",
+        "text": "Fast **enough**?",
+        "delivers": "hook",
+        "layout": "split",
+        "pic": {
+          "kind": "versus",
+          "vertical": true,
+          "arrow": "vs",
+          "size": 100,
+          "label_size": 34,
+          "wrong": {
+            "label": "O(n) · 1,000 ITEMS",
+            "text": "1,000",
+            "tone": "steel",
+            "strike": false
+          },
+          "right": {
+            "label": "O(n²) · 1,000 ITEMS",
+            "text": "1,000,000",
+            "tone": "red"
+          }
+        }
+      },
+      {
+        "name": "trap",
+        "text": "Is this **O(n²)**?",
+        "delivers": "trap",
+        "pic": {
+          "kind": "code",
+          "lines": [
+            "for each x in nums:",
+            "    steps = steps + 1",
+            "for each x in nums:",
+            "    steps = steps + 1"
+          ],
+          "numbers": false,
+          "size": 42
+        }
+      },
+      {
+        "name": "count",
+        "text": "Count the **steps**",
+        "delivers": "half",
+        "pic": {
+          "kind": "code",
+          "lines": [
+            "function halvings(n):",
+            "    steps = 0",
+            "    while n > 1:",
+            "        n = floor(n / 2)",
+            "        steps = steps + 1",
+            "    return steps"
+          ],
+          "hl": [
+            4
+          ],
+          "numbers": false,
+          "size": 46,
+          "rows": [
+            3,
+            4,
+            5
+          ]
+        }
+      }
+    ],
+    "shorts": [
+      {
+        "name": "trap",
+        "text": "Is this **O(n²)**?",
+        "delivers": "hook",
+        "pic": {
+          "kind": "code",
+          "lines": [
+            "for each x in nums:",
+            "    steps = steps + 1",
+            "for each x in nums:",
+            "    steps = steps + 1"
+          ],
+          "numbers": false,
+          "size": 44
+        }
+      }
+    ]
   }
 }

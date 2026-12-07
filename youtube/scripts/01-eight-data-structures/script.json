@@ -752,5 +752,85 @@
       "big o",
       "leetcode"
     ]
+  },
+  "thumbs": {
+    "label": "FOUNDATIONS",
+    "long": [
+      {
+        "name": "eight",
+        "text": "Built on these **8**",
+        "delivers": "hook",
+        "pic": {
+          "kind": "tiles",
+          "items": [
+            "array",
+            "string",
+            "hash map",
+            "set",
+            "stack",
+            "queue",
+            "linked list",
+            "tree"
+          ],
+          "cols": 4,
+          "size": 40
+        }
+      },
+      {
+        "name": "index",
+        "text": "What is **a[2]**?",
+        "delivers": "trap",
+        "pic": {
+          "kind": "array",
+          "values": [
+            7,
+            2,
+            9,
+            4,
+            1
+          ],
+          "cell": 136
+        }
+      },
+      {
+        "name": "cost",
+        "text": "What each step **costs**",
+        "delivers": "cost",
+        "pic": {
+          "kind": "versus",
+          "wrong": {
+            "label": "ARRAY · SEARCH",
+            "text": "O(n)",
+            "tone": "steel",
+            "strike": false
+          },
+          "right": {
+            "label": "HASH MAP · LOOK UP",
+            "text": "O(1)"
+          },
+          "arrow": "vs",
+          "size": 110,
+          "label_size": 34
+        }
+      }
+    ],
+    "shorts": [
+      {
+        "name": "trap",
+        "text": "What is **a[2]**?",
+        "delivers": "hook",
+        "pic": {
+          "kind": "array",
+          "values": [
+            7,
+            2,
+            9,
+            4,
+            1
+          ],
+          "cell": 150
+        }
+      }
+    ]
   }
 }

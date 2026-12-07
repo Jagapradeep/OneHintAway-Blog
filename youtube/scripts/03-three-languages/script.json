@@ -564,5 +564,80 @@
       "queue",
       "coding interview"
     ]
+  },
+  "thumbs": {
+    "label": "4 LANGUAGES",
+    "long": [
+      {
+        "name": "once",
+        "text": "Learn it **once**",
+        "delivers": "map1",
+        "pic": {
+          "kind": "big",
+          "text": "m = empty map",
+          "style": "gold",
+          "size": 96,
+          "sub": "JAVA · PYTHON · C++ · JAVASCRIPT",
+          "sub_size": 30
+        }
+      },
+      {
+        "name": "pop",
+        "text": "pop() returns **nothing**",
+        "delivers": "trap1",
+        "pic": {
+          "kind": "versus",
+          "vertical": true,
+          "size": 62,
+          "label_size": 30,
+          "wrong": {
+            "label": "WRONG · C++",
+            "text": "int x = st.pop();"
+          },
+          "right": {
+            "label": "RIGHT",
+            "text": "int x = st.top();"
+          }
+        }
+      },
+      {
+        "name": "queue",
+        "text": "No built-in **queue**",
+        "delivers": "trap2",
+        "pic": {
+          "kind": "versus",
+          "vertical": true,
+          "size": 62,
+          "label_size": 30,
+          "wrong": {
+            "label": "SLOW · JAVASCRIPT",
+            "text": "const x = q.shift();"
+          },
+          "right": {
+            "label": "FAST",
+            "text": "const x = q[head++];"
+          }
+        }
+      }
+    ],
+    "shorts": [
+      {
+        "name": "hack",
+        "text": "This queue is **slow**",
+        "delivers": "hook",
+        "pic": {
+          "kind": "code",
+          "lines": [
+            "const q = [4, 8, 6];",
+            "const x = q.shift();"
+          ],
+          "bad": [
+            2
+          ],
+          "numbers": false,
+          "size": 46
+        }
+      }
+    ]
   }
 }

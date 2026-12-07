@@ -75,7 +75,10 @@ jobs:
               vids = ["long"] if "long" in spec else []
               shorts = spec["shorts"] if "shorts" in spec else ([spec["short"]] if "short" in spec else [])
               vids += ["short" if i == 0 else f"short{i + 1}" for i in range(len(shorts))]
-              jobs += [{"post": n, "video": v, "engine": e} for v in vids for e in engines(v)]
+              mine = [{"post": n, "video": v, "engine": e} for v in vids for e in engines(v)]
+              if mine:
+                  mine[0]["thumbs"] = True      # one machine per post also makes its thumbnails
+              jobs += mine
           print("Rendering:", ", ".join(f"{j['post']} {j['video']} ({j['engine']})" for j in jobs) or "nothing")
           with open(os.environ["GITHUB_OUTPUT"], "a") as o:
               o.write(f"matrix={json.dumps({'include': jobs})}\ncount={len(jobs)}\n")
@@ -189,6 +192,11 @@ jobs:
           for f in FAILED summary; do [ -f "$d/$f.txt" ] && mv "$d/$f.txt" "$d/$f-${{ matrix.video }}.txt"; done
           [ -f "$d/sheet.png" ] && mv "$d/sheet.png" "$d/sheet-${{ matrix.video }}.png"; true
 
+      - name: Thumbnails (never stops the video)
+        if: always() && matrix.thumbs
+        continue-on-error: true
+        run: python youtube/engine/thumb.py "youtube/scripts/${{ matrix.post }}"
+
       - name: Upload this video
         if: always()
         uses: actions/upload-artifact@v7
@@ -203,6 +211,8 @@ jobs:
             youtube/build/*/sheet-*.png
             youtube/build/*/FAILED-*.txt
             youtube/build/*/voice-*.txt
+            youtube/build/*/thumbs/*.jpg
+            youtube/build/*/thumbs/preview.png
 
   collect:
     needs: [plan, render]

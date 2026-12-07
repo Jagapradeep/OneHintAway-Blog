@@ -847,5 +847,139 @@
       "coding interview",
       "data structures"
     ]
+  },
+  "thumbs": {
+    "label": "HASHING",
+    "long": [
+      {
+        "name": "question",
+        "text": "Which two make **10**?",
+        "delivers": "hook",
+        "pic": {
+          "kind": "array",
+          "values": [
+            3,
+            8,
+            4,
+            6,
+            1
+          ],
+          "tag": "target = 10",
+          "cell": 136
+        }
+      },
+      {
+        "name": "payoff",
+        "text": "Stop checking **every pair**",
+        "delivers": "cost",
+        "pic": {
+          "kind": "versus",
+          "wrong": {
+            "label": "EVERY PAIR",
+            "text": "O(n²)"
+          },
+          "right": {
+            "label": "ONE MAP",
+            "text": "O(n)"
+          },
+          "vertical": true,
+          "size": 120,
+          "label_size": 40
+        }
+      },
+      {
+        "name": "trap",
+        "text": "Check, **then** store",
+        "delivers": "trap",
+        "pic": {
+          "kind": "code",
+          "lines": [
+            "        need = target - nums[i]",
+            "        if need in seen:",
+            "            return [seen[need], i]",
+            "        seen[nums[i]] = i"
+          ],
+          "rows": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "hl": [
+            2,
+            4
+          ],
+          "numbers": false,
+          "size": 40
+        }
+      }
+    ],
+    "shorts": [
+      {
+        "name": "trap",
+        "text": "Spot the **bug**",
+        "delivers": "bug",
+        "pic": {
+          "kind": "code",
+          "lines": [
+            "function twoSum(nums, target):",
+            "    seen = empty map   // value -> index",
+            "    for i from 0 to length(nums) - 1:",
+            "        need = target - nums[i]",
+            "        seen[nums[i]] = i",
+            "        if need in seen:",
+            "            return [seen[need], i]",
+            "    return none"
+          ],
+          "size": 50,
+          "rows": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "numbers": true
+        }
+      },
+      {
+        "name": "hack",
+        "text": "Count in **one line**",
+        "delivers": "short",
+        "pic": {
+          "kind": "big",
+          "text": "counts[ch]++;",
+          "style": "gold",
+          "size": 110,
+          "sub": "JAVA · PYTHON · C++ · JAVASCRIPT"
+        }
+      },
+      {
+        "name": "booster",
+        "text": "**One pass**, one map",
+        "delivers": "walk",
+        "pic": {
+          "kind": "array",
+          "values": [
+            3,
+            8,
+            4,
+            6,
+            1
+          ],
+          "gold": [
+            2,
+            3
+          ],
+          "arcs": [
+            [
+              2,
+              3
+            ]
+          ],
+          "tag": "target = 10",
+          "cell": 150
+        }
+      }
+    ]
   }
 }

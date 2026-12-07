@@ -367,5 +367,83 @@
       "dsa roadmap",
       "learn dsa"
     ]
+  },
+  "thumbs": {
+    "label": "START HERE",
+    "long": [
+      {
+        "name": "blank",
+        "text": "Then a **blank page**",
+        "delivers": "hook",
+        "pic": {
+          "kind": "steps",
+          "items": [
+            "You watch the tutorial.",
+            "You open a problem.",
+            "Your mind goes blank."
+          ],
+          "red": [
+            2
+          ],
+          "size": 50
+        }
+      },
+      {
+        "name": "ladder",
+        "text": "Stuck? Take **one hint**",
+        "delivers": "ladder",
+        "layout": "split",
+        "pic": {
+          "kind": "steps",
+          "items": [
+            "The problem",
+            "Pause",
+            "Hint 1, 2, 3…",
+            "Solution"
+          ],
+          "gold": [
+            2
+          ],
+          "size": 52
+        }
+      },
+      {
+        "name": "habits",
+        "text": "Three **habits**",
+        "delivers": "use",
+        "layout": "split",
+        "pic": {
+          "kind": "steps",
+          "items": [
+            "Paper first",
+            "Pause when asked",
+            "AI for hints"
+          ],
+          "gold": [
+            2
+          ],
+          "size": 52
+        }
+      }
+    ],
+    "shorts": [
+      {
+        "name": "hack",
+        "text": "Ask AI for **hints**",
+        "delivers": "prompt",
+        "pic": {
+          "kind": "versus",
+          "vertical": true,
+          "size": 90,
+          "label_size": 34,
+          "wrong": {
+            "text": "the answer"
+          },
+          "right": {
+            "text": "one hint"
+          }
+        }
+      }
+    ]
   }
 }

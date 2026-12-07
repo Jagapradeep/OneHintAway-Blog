@@ -549,5 +549,80 @@
       "coding interview",
       "time complexity"
     ]
+  },
+  "thumbs": {
+    "label": "PROBLEM SOLVING",
+    "long": [
+      {
+        "name": "steps",
+        "text": "Blank screen? **Four steps**",
+        "delivers": "plan",
+        "layout": "split",
+        "pic": {
+          "kind": "steps",
+          "items": [
+            "Read the constraints",
+            "Brute force first",
+            "Then optimise",
+            "Test the edges"
+          ],
+          "gold": [
+            0
+          ],
+          "size": 44
+        }
+      },
+      {
+        "name": "question",
+        "text": "Best day to **buy**?",
+        "delivers": "problem",
+        "pic": {
+          "kind": "array",
+          "values": [
+            7,
+            1,
+            5,
+            3,
+            6,
+            4
+          ],
+          "tag": "prices",
+          "cell": 128
+        }
+      },
+      {
+        "name": "constraints",
+        "text": "Read the **constraints**",
+        "delivers": "step1",
+        "layout": "split",
+        "pic": {
+          "kind": "versus",
+          "vertical": true,
+          "size": 110,
+          "label_size": 34,
+          "wrong": {
+            "label": "n UP TO 100,000",
+            "text": "O(n²)"
+          },
+          "right": {
+            "label": "AIM FOR",
+            "text": "O(n)"
+          }
+        }
+      }
+    ],
+    "shorts": [
+      {
+        "name": "hack",
+        "text": "Read the **constraints**",
+        "delivers": "hook",
+        "pic": {
+          "kind": "big",
+          "text": "1 <= n <= 10^5",
+          "style": "gold",
+          "size": 96
+        }
+      }
+    ]
   }
 }

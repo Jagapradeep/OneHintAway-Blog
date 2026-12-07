@@ -75,6 +75,29 @@ def trap_edit(template, trap):
     return None, None
 
 
+def draft_thumbs(raw, L, shorts, vals, tmpl):
+    """Thumbnails drafted from the same pictures as the video (thumb.py renders and checks them)."""
+    ids = [s["id"] for s in L]
+    pick = lambda want: want if want in ids else "TODO: the scene that keeps this promise"
+    question = ({"kind": "array", "values": vals, "tag": "TODO: the goal, as in the hook"} if vals else
+                {"kind": "big", "text": "TODO: the input, drawn small", "style": "gold"})
+    long = [{"name": "question", "text": "TODO: 2 to 4 words, e.g. the hook's question", "delivers": "hook", "pic": question},
+            {"name": "payoff", "text": "TODO: 2 to 4 words on what the viewer gains", "delivers": pick("cost"), "layout": "split",
+             "pic": {"kind": "versus", "vertical": True, "wrong": {"label": "TODO: SLOW WAY", "text": "TODO: its cost"},
+                     "right": {"label": "TODO: THIS PATTERN", "text": "TODO: its cost"}}}]
+    if tmpl:
+        long.append({"name": "trap", "text": "TODO: the trap in 2 to 4 words", "delivers": pick("trap"),
+                     "pic": {"kind": "code", "lines": tmpl, "rows": "TODO: the 2 to 5 line numbers around the trap", "hl": [], "numbers": False}})
+    th = []
+    for sh in shorts:
+        sc = sh["scenes"][0]
+        pic = ({"kind": "array", "values": sc["values"], "tag": "TODO"} if sc.get("layout") == "viz" and sc.get("values") else
+               {"kind": "code", "lines": tmpl or ["TODO"], "rows": "TODO: the lines to show", "numbers": False} if sc.get("layout") == "code" else
+               {"kind": "big", "text": "TODO", "style": "gold"})
+        th.append({"name": sh["kind"], "text": "TODO: 2 to 4 words", "delivers": sc["id"], "pic": pic})
+    return {"label": raw["topic"].upper(), "long": long, "shorts": th}
+
+
 def draft(slug, force=False):
     raw = json.loads((K.KIT / "posts" / slug / "post.json").read_text())
     _, _, _, tl = K.load(slug)
@@ -196,6 +219,9 @@ def draft(slug, force=False):
             "youtube": {"title": f"TODO: {raw['topic']}: searchable title, honest, under 70 characters",
                         "description": f"TODO: two sentences on what the video teaches.\n\n{{CHAPTERS}}\n\nCode in Java, Python, C++ and JavaScript: https://onehintaway.com/posts/{raw['slug']}/\nPractice: {ids}\n\n" + " ".join("#" + t for t in tags[:3]),
                         "tags": tags}}
+    spec["thumbs"] = draft_thumbs(raw, L, shorts, vals, tmpl)
+    notes.append("Thumbnails (thumb.py): 2 to 4 words that the title doesn't say, each from a different honest reason to click "
+                 "(the question, the payoff, the trap); crop each picture to the part that matters; check preview.png at feed size.")
     out = ROOT / "scripts" / slug / "script.json"
     if out.exists() and not force:
         raise SystemExit(f"{out} exists; pass --force to overwrite")
